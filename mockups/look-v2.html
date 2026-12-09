@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ASCEND — Look mockup v2</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root{
+    --bg:#000; --card:#1c1c1e; --card2:#2c2c2e; --sep:#38383a;
+    --text:#fff; --dim:#8e8e93; --faint:#48484a; --red:#ff453a;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#111;color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Segoe UI Variable","Segoe UI",Inter,Helvetica,Arial,sans-serif;
+    padding:40px 24px 60px;-webkit-font-smoothing:antialiased}
+  .intro{max-width:1300px;margin:0 auto 28px;color:#9a9a9a;font-size:14px;line-height:1.55}
+  .intro b{color:#eee}
+  .row{display:flex;gap:28px;justify-content:center;flex-wrap:wrap}
+  .wrap{display:flex;flex-direction:column;align-items:center;gap:12px}
+  .cap{font-size:12px;color:#8a8a8a;font-weight:500}
+  .phone{width:300px;height:650px;background:var(--bg);border-radius:46px;border:1px solid #2a2a2a;
+    box-shadow:0 0 0 6px #050505,0 30px 60px rgba(0,0,0,.6);overflow:hidden;position:relative;display:flex;flex-direction:column}
+  .screen{flex:1;padding:50px 16px 90px;display:flex;flex-direction:column;gap:14px;overflow:hidden}
+  .num{font-variant-numeric:tabular-nums}
+  .sub{font-size:13px;color:var(--dim)}
+  .small{font-size:11px;color:var(--dim);font-weight:500}
+  .title{font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.05}
+  .card{background:var(--card);border-radius:16px;padding:14px}
+  .red{color:var(--red)}
+  .group{background:var(--card);border-radius:14px;overflow:hidden}
+  .item{display:flex;align-items:center;gap:12px;padding:11px 14px;font-size:14.5px;position:relative}
+  .item+.item:before{content:"";position:absolute;top:0;left:46px;right:0;height:.5px;background:var(--sep)}
+  .item .v{margin-left:auto;font-size:13px;color:var(--dim)}
+  .item .v.red{color:var(--red)}
+  .chk{width:20px;height:20px;border-radius:50%;border:1.6px solid var(--faint);flex:none;display:grid;place-items:center}
+  .chk.on{background:var(--text);border-color:var(--text)}
+  .chk.on:after{content:"";width:5px;height:9px;border:solid #000;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px)}
+  .item.done .t{color:var(--dim)}
+  .chk.r{border-color:var(--red)}
+  /* tabbar */
+  .tabs{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-around;padding:8px 10px 24px;
+    background:rgba(18,18,18,.82);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-top:.5px solid #2a2a2a}
+  .tab{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;font-weight:500;color:#6e6e73}
+  .tab svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .tab.on{color:var(--text)}
+  /* home */
+  .hero{display:flex;align-items:center;gap:16px}
+  .ringbox{position:relative;width:96px;height:96px;flex:none}
+  .ringbox svg{position:absolute;inset:0;transform:rotate(-90deg)}
+  .ringbox .c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .ringbox .c b{font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1}
+  .pill{display:inline-flex;align-items:center;gap:6px;background:var(--card2);border-radius:999px;padding:4px 10px;font-size:12px;font-weight:600}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .stat{background:var(--card);border-radius:12px;padding:10px 0;text-align:center}
+  .stat b{display:block;font-size:19px;font-weight:600}
+  .sechead{display:flex;justify-content:space-between;align-items:baseline;padding:0 4px}
+  .sechead h3{font-size:17px;font-weight:600}
+  /* train */
+  .set{display:grid;grid-template-columns:22px 1fr 1fr 26px;gap:10px;align-items:center;padding:9px 0;font-size:14px;border-top:.5px solid var(--sep)}
+  .set:first-of-type{border-top:0}
+  .set .n{color:var(--dim);font-size:13px}
+  .field{background:var(--card2);border-radius:8px;padding:6px 10px;font-weight:600}
+  .set.cur .field{outline:1.5px solid var(--text)}
+  .set.next{color:var(--faint)}
+  .badge{background:rgba(255,69,58,.14);color:var(--red);border-radius:10px;padding:9px 12px;font-size:13px;font-weight:600}
+  .restbar{position:absolute;left:12px;right:12px;bottom:84px;background:var(--card2);border-radius:18px;padding:12px 16px;display:flex;align-items:center;gap:14px}
+  .restbar b{font-size:26px;font-weight:600}
+  .restbar .prog{flex:1;height:4px;background:#48484a;border-radius:2px;overflow:hidden}
+  .restbar .prog i{display:block;height:100%;width:62%;background:var(--text)}
+  .btnr{background:#3a3a3c;border-radius:999px;padding:7px 14px;font-size:13px;font-weight:600}
+  /* timer */
+  .big-ring{position:relative;width:236px;height:236px;margin:10px auto 0}
+  .big-ring svg{position:absolute;inset:0;transform:rotate(-90deg)}
+  .big-ring .c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+  .big-ring .c b{font-size:58px;font-weight:300;letter-spacing:-.03em;line-height:1}
+  .segs{display:flex;gap:5px;justify-content:center}
+  .segs span{width:24px;height:5px;border-radius:3px;background:#3a3a3c}
+  .segs span.on{background:var(--text)} .segs span.cur{background:var(--red)}
+  .ctr{display:flex;justify-content:center;gap:28px;margin-top:6px}
+  .cb{width:72px;height:72px;border-radius:50%;display:grid;place-items:center;font-size:14px;font-weight:600;background:#2c2c2e}
+  .cb.p{background:rgba(255,69,58,.18);color:var(--red)}
+  /* todo */
+  .addrow{display:flex;align-items:center;gap:10px;color:var(--red);font-size:15px;font-weight:500;padding:4px 4px}
+  .addrow .plus{width:22px;height:22px;border-radius:50%;background:var(--red);color:#000;display:grid;place-items:center;font-weight:700;font-size:16px}
+  .item .meta{display:block;font-size:12px;color:var(--dim);margin-top:1px}
+  .item .meta.r{color:var(--red)}
+  .banner{position:absolute;left:10px;right:10px;top:46px;background:rgba(44,44,46,.92);backdrop-filter:blur(20px);border-radius:20px;padding:12px 14px;display:flex;align-items:center;gap:12px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+  .banner .ic{width:36px;height:36px;border-radius:10px;background:#fff;color:#000;display:grid;place-items:center;font-weight:800;font-size:15px}
+  .banner b{font-size:14px} .banner .sub{font-size:12.5px}
+</style>
+</head>
+<body>
+
+<p class="intro"><b>ASCEND: look mockup v2, Apple-style.</b> It follows iOS dark mode, with the iPhone's own system font, rounded cards, grouped lists, a frosted tab bar with icons, and red as the only colour. The same four screens as before, with made-up sample data.</p>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+    <symbol id="i-train" viewBox="0 0 24 24"><path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/></symbol>
+    <symbol id="i-todo" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></symbol>
+    <symbol id="i-prog" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+  </defs>
+</svg>
+
+<div class="row">
+
+  <!-- HOME -->
+  <div class="wrap">
+    <div class="phone">
+      <div class="screen">
+        <div>
+          <div class="small" style="text-transform:uppercase;letter-spacing:.04em">Tuesday, 8 December</div>
+          <div class="title">Today</div>
+        </div>
+        <div class="card hero">
+          <div class="ringbox">
+            <svg viewBox="0 0 96 96"><circle cx="48" cy="48" r="42" stroke="#2c2c2e" stroke-width="8" fill="none"/>
+              <circle cx="48" cy="48" r="42" stroke="#fff" stroke-width="8" fill="none" stroke-linecap="round" stroke-dasharray="263.9" stroke-dashoffset="84.4"/></svg>
+            <div class="c"><span class="small">LEVEL</span><b class="num">7</b></div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <span class="pill">Rank D</span>
+            <span class="sub num">340 / 500 XP</span>
+            <span class="pill red" style="background:rgba(255,69,58,.14)">12-day streak</span>
+          </div>
+        </div>
+        <div class="stats">
+          <div class="stat"><b class="num">24</b><span class="small">STR</span></div>
+          <div class="stat"><b class="num">19</b><span class="small">END</span></div>
+          <div class="stat"><b class="num">21</b><span class="small">VIT</span></div>
+          <div class="stat"><b class="num">27</b><span class="small">DIS</span></div>
+        </div>
+        <div class="sechead"><h3>Quests</h3><span class="sub num">3 of 6</span></div>
+        <div class="group">
+          <div class="item"><div class="chk r"></div><span class="t">+2,000 steps</span><span class="v red">Penalty</span></div>
+          <div class="item"><div class="chk"></div><span class="t">Lower A</span><span class="v">5 exercises</span></div>
+          <div class="item done"><div class="chk on"></div><span class="t">Steps</span><span class="v num">9,412</span></div>
+          <div class="item done"><div class="chk on"></div><span class="t">Water</span><span class="v">3.0 L</span></div>
+          <div class="item"><div class="chk"></div><span class="t">Protein</span><span class="v num">120 / 176 g</span></div>
+        </div>
+      </div>
+      <div class="tabs">
+        <div class="tab on"><svg><use href="#i-home"/></svg>Today</div>
+        <div class="tab"><svg><use href="#i-train"/></svg>Train</div>
+        <div class="tab"><svg><use href="#i-todo"/></svg>To-Do</div>
+        <div class="tab"><svg><use href="#i-prog"/></svg>Progress</div>
+      </div>
+    </div>
+    <div class="cap">Today</div>
+  </div>
+
+  <!-- TRAIN -->
+  <div class="wrap">
+    <div class="phone">
+      <div class="screen">
+        <div>
+          <div class="small" style="text-transform:uppercase;letter-spacing:.04em">Lower A · Week 3</div>
+          <div class="title">Back Squat</div>
+        </div>
+        <div class="card">
+          <div class="sub" style="margin-bottom:6px">4 × 5 &nbsp;·&nbsp; Last week 225 lb × 5</div>
+          <div class="set"><span class="n">1</span><span class="num">230 lb</span><span>5 reps</span><div class="chk on"></div></div>
+          <div class="set"><span class="n">2</span><span class="num">230 lb</span><span>5 reps</span><div class="chk on"></div></div>
+          <div class="set cur"><span class="n">3</span><span class="field num">230</span><span class="field">5</span><div class="chk"></div></div>
+          <div class="set next"><span class="n">4</span><span class="num">230 lb</span><span>– reps</span><div class="chk"></div></div>
+        </div>
+        <div class="badge">New record · +5 lb on last week · +25 XP</div>
+        <div class="sechead"><h3>Up next</h3></div>
+        <div class="group">
+          <div class="item"><span>Romanian deadlift</span><span class="v">3 × 8</span></div>
+          <div class="item"><span>Split squat</span><span class="v">3 × 8–10</span></div>
+        </div>
+      </div>
+      <div class="restbar">
+        <div><div class="small">Rest</div><b class="num">2:14</b></div>
+        <div class="prog"><i></i></div>
+        <span class="btnr">Skip</span>
+      </div>
+      <div class="tabs">
+        <div class="tab"><svg><use href="#i-home"/></svg>Today</div>
+        <div class="tab on"><svg><use href="#i-train"/></svg>Train</div>
+        <div class="tab"><svg><use href="#i-todo"/></svg>To-Do</div>
+        <div class="tab"><svg><use href="#i-prog"/></svg>Progress</div>
+      </div>
+    </div>
+    <div class="cap">Train</div>
+  </div>
+
+  <!-- TIMER -->
+  <div class="wrap">
+    <div class="phone">
+      <div class="screen">
+        <div>
+          <div class="small" style="text-transform:uppercase;letter-spacing:.04em">Wednesday</div>
+          <div class="title">Bag Rounds</div>
+        </div>
+        <div class="big-ring">
+          <svg viewBox="0 0 236 236"><circle cx="118" cy="118" r="108" stroke="#2c2c2e" stroke-width="10" fill="none"/>
+            <circle cx="118" cy="118" r="108" stroke="#ff453a" stroke-width="10" fill="none" stroke-linecap="round" stroke-dasharray="678.6" stroke-dashoffset="71"/></svg>
+          <div class="c"><span class="red" style="font-weight:600;font-size:14px">Work</span><b class="num">2:41</b><span class="sub">Round 3 of 8</span></div>
+        </div>
+        <div class="segs"><span class="on"></span><span class="on"></span><span class="cur"></span><span></span><span></span><span></span><span></span><span></span></div>
+        <div class="sub" style="text-align:center">All-out burst in 0:12</div>
+        <div class="ctr"><div class="cb">Skip</div><div class="cb p">Pause</div></div>
+      </div>
+      <div class="tabs">
+        <div class="tab"><svg><use href="#i-home"/></svg>Today</div>
+        <div class="tab on"><svg><use href="#i-train"/></svg>Train</div>
+        <div class="tab"><svg><use href="#i-todo"/></svg>To-Do</div>
+        <div class="tab"><svg><use href="#i-prog"/></svg>Progress</div>
+      </div>
+    </div>
+    <div class="cap">Round timer</div>
+  </div>
+
+  <!-- TODO -->
+  <div class="wrap">
+    <div class="phone">
+      <div class="screen">
+        <div>
+          <div class="small" style="text-transform:uppercase;letter-spacing:.04em">4 open</div>
+          <div class="title">To-Do</div>
+        </div>
+        <div class="group">
+          <div class="item"><div class="chk r"></div><span><span class="t">Call the dentist</span><span class="meta r">Overdue</span></span></div>
+          <div class="item"><div class="chk"></div><span><span class="t">Buy hand wraps</span><span class="meta">Friday</span></span></div>
+          <div class="item"><div class="chk"></div><span><span class="t">Meal prep chicken + rice</span><span class="meta">Sunday</span></span></div>
+          <div class="item"><div class="chk"></div><span><span class="t">Renew car insurance</span><span class="meta">15 Dec</span></span></div>
+        </div>
+        <div class="sechead"><h3 style="font-size:15px;color:var(--dim)">Completed</h3></div>
+        <div class="group">
+          <div class="item done"><div class="chk on"></div><span class="t">Order new belt</span></div>
+          <div class="item done"><div class="chk on"></div><span class="t">Clean the garage gym</span></div>
+        </div>
+        <div class="addrow"><span class="plus">+</span>New Task</div>
+      </div>
+      <div class="banner">
+        <div class="ic">8</div>
+        <div><b>Level up</b><div class="sub">You reached level 8 · STR +1 · DIS +1</div></div>
+      </div>
+      <div class="tabs">
+        <div class="tab"><svg><use href="#i-home"/></svg>Today</div>
+        <div class="tab"><svg><use href="#i-train"/></svg>Train</div>
+        <div class="tab on"><svg><use href="#i-todo"/></svg>To-Do</div>
+        <div class="tab"><svg><use href="#i-prog"/></svg>Progress</div>
+      </div>
+    </div>
+    <div class="cap">To-Do + level-up banner</div>
+  </div>
+
+</div>
+</body>
+</html>

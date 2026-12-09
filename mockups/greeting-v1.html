@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ASCEND — Greeting mockup v1</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#111;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI Variable","Segoe UI",Inter,Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;display:flex;flex-direction:column;align-items:center;gap:18px;padding:40px 20px}
+  .intro{max-width:520px;color:#9a9a9a;font-size:14px;line-height:1.55;text-align:center}
+  .intro b{color:#eee}
+  .phone{width:300px;height:650px;background:#000;border-radius:46px;border:1px solid #2a2a2a;
+    box-shadow:0 0 0 6px #050505,0 30px 60px rgba(0,0,0,.6);overflow:hidden;position:relative}
+  .stage{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  /* soft red glow that breathes in */
+  .glow{position:absolute;width:420px;height:420px;border-radius:50%;
+    background:radial-gradient(circle,rgba(255,69,58,.22) 0%,rgba(255,69,58,0) 60%);opacity:0;transform:scale(.6)}
+  .play .glow{animation:glow 2.4s .2s ease-out forwards}
+  @keyframes glow{to{opacity:1;transform:scale(1)}}
+  /* ring that draws itself */
+  .ring{width:140px;height:140px;transform:rotate(-90deg)}
+  .ring circle{fill:none;stroke-width:3;stroke-linecap:round}
+  .ring .bg{stroke:#1c1c1e}
+  .ring .fg{stroke:#fff;stroke-dasharray:427;stroke-dashoffset:427}
+  .play .ring .fg{animation:draw 1.4s .4s cubic-bezier(.65,0,.35,1) forwards}
+  @keyframes draw{to{stroke-dashoffset:120}}
+  .lvl{position:absolute;top:50%;left:50%;transform:translate(-50%,-160%);text-align:center;opacity:0}
+  .play .lvl{animation:fade .6s 1.4s ease forwards}
+  .lvl small{display:block;font-size:10px;letter-spacing:.2em;color:#8e8e93}
+  .lvl b{font-size:40px;font-weight:600;letter-spacing:-.02em}
+  .text{margin-top:34px;text-align:center}
+  .hello{font-size:15px;color:#8e8e93;letter-spacing:.02em;opacity:0;transform:translateY(8px)}
+  .play .hello{animation:rise .7s 1.8s ease forwards}
+  .name{font-size:42px;font-weight:700;letter-spacing:-.03em;margin-top:2px}
+  .name span{display:inline-block;opacity:0;transform:translateY(14px);filter:blur(6px)}
+  .play .name span{animation:letter .6s ease forwards}
+  .line{height:2px;width:0;background:#ff453a;margin:16px auto 0;border-radius:1px}
+  .play .line{animation:line .8s 3.0s cubic-bezier(.65,0,.35,1) forwards}
+  .quote{margin-top:16px;font-size:13px;color:#8e8e93;opacity:0;max-width:220px;line-height:1.45}
+  .play .quote{animation:fade .8s 3.4s ease forwards}
+  .stage.out{animation:out .7s ease forwards}
+  @keyframes out{to{opacity:0;transform:scale(1.04);filter:blur(4px)}}
+  @keyframes fade{to{opacity:1}}
+  @keyframes rise{to{opacity:1;transform:none}}
+  @keyframes letter{to{opacity:1;transform:none;filter:blur(0)}}
+  @keyframes line{to{width:56px}}
+  /* the "Today" screen it fades into */
+  .home{position:absolute;inset:0;padding:50px 16px;opacity:0;transform:translateY(10px)}
+  .home.in{animation:rise .6s ease forwards}
+  .home small{font-size:11px;color:#8e8e93;letter-spacing:.04em}
+  .home h1{font-size:30px;font-weight:700;letter-spacing:-.02em}
+  .home .card{background:#1c1c1e;border-radius:16px;height:120px;margin-top:14px}
+  .home .card.s{height:60px}
+  button{background:#2c2c2e;color:#fff;border:0;border-radius:999px;padding:10px 20px;font:600 14px inherit;cursor:pointer}
+</style>
+</head>
+<body>
+<p class="intro"><b>Opening greeting, about 5 seconds.</b> The level ring draws itself, the greeting changes with the time of day, and your name appears letter by letter. Then a red line, today's motto, and a fade into the Today screen. Tapping skips it. Press Replay to watch it again.</p>
+
+<div class="phone" id="phone">
+  <div class="stage" id="stage">
+    <div class="glow"></div>
+    <div style="position:relative;width:140px;height:140px">
+      <svg class="ring" viewBox="0 0 140 140"><circle class="bg" cx="70" cy="70" r="68"/><circle class="fg" cx="70" cy="70" r="68"/></svg>
+      <div class="lvl" style="inset:0;top:0;left:0;transform:none;display:flex;flex-direction:column;align-items:center;justify-content:center"><small>LEVEL</small><b>7</b></div>
+    </div>
+    <div class="text">
+      <div class="hello" id="hello">Good evening,</div>
+      <div class="name" id="name"></div>
+      <div class="line"></div>
+      <div class="quote">Beat last week by one rep or five pounds.</div>
+    </div>
+  </div>
+  <div class="home" id="home">
+    <small>TUESDAY, 8 DECEMBER</small><h1>Today</h1>
+    <div class="card"></div><div class="card s"></div><div class="card"></div>
+  </div>
+</div>
+<button onclick="run()">Replay</button>
+
+<script>
+  const NAME='Reon';
+  function greeting(){const h=new Date().getHours();return h<5?'Still up,':h<12?'Good morning,':h<18?'Good afternoon,':'Good evening,';}
+  let t;
+  function run(){
+    clearTimeout(t);
+    const phone=document.getElementById('phone'),stage=document.getElementById('stage'),home=document.getElementById('home');
+    phone.classList.remove('play');stage.classList.remove('out');home.classList.remove('in');
+    document.getElementById('hello').textContent=greeting();
+    const n=document.getElementById('name');n.innerHTML='';
+    [...NAME].forEach((c,i)=>{const s=document.createElement('span');s.textContent=c;s.style.animationDelay=(2.1+i*.12)+'s';n.appendChild(s);});
+    void phone.offsetWidth; phone.classList.add('play');
+    t=setTimeout(()=>{stage.classList.add('out');setTimeout(()=>home.classList.add('in'),400);},5200);
+  }
+  document.getElementById('phone').addEventListener('click',()=>{clearTimeout(t);document.getElementById('stage').classList.add('out');setTimeout(()=>document.getElementById('home').classList.add('in'),300);});
+  run();
+</script>
+</body>
+</html>
