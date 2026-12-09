@@ -10,6 +10,7 @@ import { readingStats, addRead } from '../js/core/reading.js';
 import { buildDay, dayStatus } from '../js/core/schedule.js';
 import { period, achievements, patterns } from '../js/core/analytics.js';
 import { runTool, contextText, respond, persona } from '../js/core/assistant.js';
+import { toGroq, fromGroq, isGroqKey } from '../js/core/groq.js';
 import { bagPlan, phaseAt } from '../js/core/timer.js';
 
 const MON = '2026-12-07';
@@ -151,4 +152,20 @@ test('boxing: push starts 30 s before the bell and transitions are in order', ()
   assert.equal(phaseAt(plan, 121000).kind, 'rest');
   assert.equal(phaseAt(plan, 151000).round, 2);
   assert.equal(phaseAt(plan, 9e6).done, true);
+});
+
+test('groq: requests and tool replies translate both ways', () => {
+  const body = toGroq({ system: 's', tools: [{ name: 'add_task', description: 'd', input_schema: { type: 'object' } }], messages: [
+    { role: 'user', content: 'hi' },
+    { role: 'assistant', content: [{ type: 'tool_use', id: 'a', name: 'add_task', input: { title: 'x' } }] },
+    { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'a', content: 'ok' }] },
+  ] });
+  assert.deepEqual(body.messages.map((m) => m.role), ['system', 'user', 'assistant', 'tool']);
+  assert.equal(body.tools[0].function.name, 'add_task');
+  const back = fromGroq({ choices: [{ message: { content: null, tool_calls: [{ id: 'b', function: { name: 'remember', arguments: '{"fact":"f"}' } }] } }] });
+  assert.equal(back.stop_reason, 'tool_use');
+  assert.equal(back.content[0].input.fact, 'f');
+  assert.deepEqual(fromGroq({ choices: [{ message: { content: 'done' } }] }), { stop_reason: 'end_turn', content: [{ type: 'text', text: 'done' }] });
+  assert.equal(isGroqKey('gsk_abc'), true);
+  assert.equal(isGroqKey('sk-ant-abc'), false);
 });

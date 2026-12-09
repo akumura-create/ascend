@@ -4,6 +4,7 @@ import { h, uid } from './dom.js';
 import { formSheet, field, stack, input, nowMin, assistantName } from './forms.js';
 import { respond, contextText, isCommand, persona, PERSONA_RULES, TOOLS, runTool } from '../core/assistant.js';
 import { summon } from './system.js';
+import { GROQ_URL, GROQ_MODEL, isGroqKey, toGroq, fromGroq } from '../core/groq.js';
 
 // Kept outside the app state so it never lands in an exported backup.
 const KEY = 'ascend.apikey';
@@ -26,12 +27,19 @@ export function avatar(size = 40) {
   return s;
 }
 
-async function api(body) {
+const provider = () => (isGroqKey(localStorage.getItem(KEY)) ? 'Groq' : 'Claude');
+
+async function api(body, groqModel) {
   const apiKey = localStorage.getItem(KEY);
   if (!apiKey) throw new Error('AI is unavailable: no API key is saved.');
+  const groq = isGroqKey(apiKey);
   let res;
   try {
-    res = await fetch('https://api.anthropic.com/v1/messages', {
+    res = await fetch(groq ? GROQ_URL : 'https://api.anthropic.com/v1/messages', groq ? {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}` },
+      body: JSON.stringify(toGroq(body, groqModel || GROQ_MODEL)),
+    } : {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
@@ -42,10 +50,10 @@ async function api(body) {
       },
       body: JSON.stringify({ model: MODEL, max_tokens: 4000, output_config: { effort: 'low' }, fallbacks: 'default', ...body }),
     });
-  } catch { throw new Error('No connection to Anthropic.'); }
+  } catch { throw new Error(`No connection to ${provider()}.`); }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(res.status === 401 ? 'The API key was rejected.' : data.error?.message || `The API returned ${res.status}.`);
-  return data;
+  return groq ? fromGroq(data) : data;
 }
 
 const textOf = (data) => (data.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('\n').trim();
@@ -67,7 +75,7 @@ function execute(ctx, calls, done) {
 async function converse(ctx, messages, done, { tools = TOOLS } = {}) {
   const system = `${persona(assistantName(ctx.state))}\n\n${PERSONA_RULES}\n\nCurrent app data:\n${contextText({ state: ctx.state, today: ctx.today, nowMin: nowMin() })}`;
   for (let turn = 0; turn < MAX_TURNS; turn++) {
-    const data = await api({ system, messages, ...(tools.length ? { tools } : {}) });
+    const data = await api({ system, messages, ...(tools.length ? { tools } : {}) }, ctx.state.prefs?.groqModel);
     if (data.stop_reason === 'refusal') return 'I will not answer that one. Ask me something else.';
     const calls = (data.content || []).filter((b) => b.type === 'tool_use');
     if (data.stop_reason !== 'tool_use' || !calls.length) {
@@ -150,18 +158,20 @@ export async function send(ctx, text) {
 export function settingsSheet(ctx) {
   const has = hasKey();
   const name = input(assistantName(ctx.state), { maxlength: 20, placeholder: 'Yukino' });
-  const key = input('', { type: 'password', autocomplete: 'off', placeholder: has ? 'Key saved on this phone' : 'Paste your Anthropic API key' });
+  const key = input('', { type: 'password', autocomplete: 'off', placeholder: has ? `${provider()} key saved on this phone` : 'Paste a Groq or Anthropic API key' });
+  const model = input(ctx.state.prefs?.groqModel || '', { placeholder: GROQ_MODEL, maxlength: 60, autocapitalize: 'off', autocorrect: 'off' });
   const facts = ctx.state.chat.facts;
   formSheet('Assistant settings', stack(
     field('Name', name),
-    h('div', { class: 'sub' }, 'AI mode lets your assistant hold real conversations and act for you using Claude. You need your own API key from console.anthropic.com, and each message is billed to that account. The key stays on this phone and is sent only to Anthropic, along with your recent chat and app data (quests, schedule, tasks, notes, reflections).'),
+    h('div', { class: 'sub' }, 'AI mode lets your assistant hold real conversations and act for you. Use your own key from Groq (console.groq.com, starts with gsk_) or Anthropic (console.anthropic.com); usage counts against that account. The key stays on this phone and is sent only to its own provider, along with your recent chat and app data (quests, schedule, tasks, notes, reflections).'),
     field('API key', key),
+    field('Groq model (leave empty for the default)', model),
     has ? h('button', { class: 'btn danger block', type: 'button', onClick: (e) => { localStorage.removeItem(KEY); e.target.textContent = 'Key removed'; } }, 'Remove key') : null,
     h('div', { class: 'sub' }, facts.length ? `Remembered: ${facts.join('; ')}` : 'Say “remember that …” to teach a preference.'),
     h('button', { class: 'btn block', type: 'button', onClick: (e) => { ctx.update((s) => { s.chat = { messages: [], facts: [] }; }); e.target.textContent = 'Cleared'; } }, 'Clear chat and memory')), {
     onSave: () => {
       if (key.value.trim()) localStorage.setItem(KEY, key.value.trim());
-      ctx.update((s) => { s.prefs = { ...s.prefs, assistantName: name.value.trim() || 'Yukino' }; });
+      ctx.update((s) => { s.prefs = { ...s.prefs, assistantName: name.value.trim() || 'Yukino', groqModel: model.value.trim() }; });
     },
   });
 }
@@ -171,7 +181,7 @@ export function render(root, ctx) {
   const online = hasKey();
   const name = assistantName(ctx.state);
   root.append(h('div', { class: 'head' },
-    h('div', { class: 'row' }, avatar(52), h('div', {}, h('div', { class: 'title' }, name), h('div', { class: 'small' }, online ? 'AI mode · uses your key' : 'AI unavailable · commands and data reports only'))),
+    h('div', { class: 'row' }, avatar(52), h('div', {}, h('div', { class: 'title' }, name), h('div', { class: 'small' }, online ? `AI mode · ${provider()}` : 'AI unavailable · commands and data reports only'))),
     h('button', { class: 'btn sm', onClick: () => settingsSheet(ctx) }, 'Settings')));
 
   const log = h('div', { class: 'chat' },

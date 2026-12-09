@@ -22,7 +22,7 @@ Reon's personal level-up training app: a home-screen web app for iPhone. Your da
 - **Schedule**: your events (once or weekly, with reminders) plus a suggested day around them.
 - **Quests**: your own quests with difficulty, XP, deadlines, recurrence, history and milestones.
 - **Train**: lifting, and a configurable boxing timer with PUSH MODE.
-- **Assistant** (tap your warrior): rename it in Settings. Without an API key it only runs commands and data reports. With your own Anthropic key it converses and can add tasks, notes, events, quests, goals and flashcards.
+- **Assistant** (tap your warrior): rename it in Settings. Without an API key it only runs commands and data reports. With your own Groq or Anthropic key it converses and can add tasks, notes, events, quests, goals and flashcards.
 - **More**: Notes, Reading Room, Analytics, Daily Reflection, Focus, Goals & Skills, To-Do, Progress, Research, Settings.
 
 ## Updating the app
