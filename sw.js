@@ -1,5 +1,5 @@
 // Offline support: pre-cache the whole app, serve cache-first. Bump VERSION on every deploy.
-const VERSION = 'ascend-v5';
+const VERSION = 'ascend-v6';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/main.js',

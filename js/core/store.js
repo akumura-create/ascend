@@ -2,6 +2,8 @@
 
 export const STORAGE_KEY = 'ascend.v1';
 
+const workBlock = () => ({ id: 'work-default', title: 'Work', start: '09:00', end: '17:00', days: [0, 1, 2, 3, 4] });
+
 export function defaultState() {
   return {
     version: 1,
@@ -12,7 +14,8 @@ export function defaultState() {
     habits: [],
     questEdits: {},
     customQuests: [],
-    blocks: [],
+    blocks: [workBlock()],
+    workSeeded: true,
     notes: [],
     goals: [],
     books: [],
@@ -35,11 +38,21 @@ export function defaultState() {
 
 const store = () => globalThis.localStorage;
 
+// Saved data from before the default work hours gets them once; deleting them afterwards sticks.
+function upgrade(saved) {
+  const s = { ...defaultState(), ...saved };
+  if (!saved.workSeeded) {
+    const own = saved.blocks || [];
+    s.blocks = own.some((b) => /^work$/i.test(b.title)) ? own : [...own, workBlock()];
+  }
+  return s;
+}
+
 export function load(storage = store()) {
   const raw = storage?.getItem(STORAGE_KEY);
   if (!raw) return defaultState();
   try {
-    return { ...defaultState(), ...JSON.parse(raw) };
+    return upgrade(JSON.parse(raw));
   } catch {
     storage.setItem(STORAGE_KEY + '.corrupt', raw);
     return defaultState();
@@ -71,5 +84,5 @@ export function importBackup(text) {
     && [s.profile, s.penalty, s.questEdits].every((v) => v == null || isObj(v))
     && ['streak', 'bestStreak'].every((k) => s[k] === undefined || Number.isFinite(s[k]));
   if (!ok) throw new Error('That backup looks damaged, so nothing was changed.');
-  return { ...defaultState(), ...s };
+  return upgrade(s);
 }

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { questsFor, dayComplete, rollover } from '../js/core/quests.js';
-import { defaultState, exportBackup, importBackup } from '../js/core/store.js';
+import { defaultState, exportBackup, importBackup, load } from '../js/core/store.js';
 import { buildDay } from '../js/core/schedule.js';
 import { pickQuest, shouldAlert, SYSTEM_QUESTS } from '../js/core/system.js';
 import { turnTo } from '../js/core/reading.js';
@@ -85,4 +85,12 @@ test('a backup round-trips the new data and never holds an API key', () => {
   assert.equal(importBackup(text).notes.length, 1);
   assert.ok(!text.includes('apikey'));
   assert.throws(() => importBackup(JSON.stringify({ app: 'ascend', state: { ...s, goals: [{}] } })));
+});
+
+test('weekday work hours are added once to older saves and stay deleted', () => {
+  const mem = (v) => ({ getItem: () => JSON.stringify(v), setItem() {} });
+  const old = load(mem({ version: 1, blocks: [] }));
+  assert.deepEqual(old.blocks.map((b) => [b.title, b.start, b.end, b.days.length]), [['Work', '09:00', '17:00', 5]]);
+  assert.equal(load(mem({ ...old, blocks: [] })).blocks.length, 0);
+  assert.equal(load(mem({ version: 1, blocks: [{ id: 'x', title: 'work', start: '08:00', end: '16:00', days: [0] }] })).blocks.length, 1);
 });
