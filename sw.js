@@ -1,12 +1,12 @@
 // Offline support: pre-cache the whole app, serve cache-first. Bump VERSION on every deploy.
-const VERSION = 'ascend-v3';
+const VERSION = 'ascend-v4';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/main.js',
   'js/core/dates.js', 'js/core/program.js', 'js/core/progression.js', 'js/core/xp.js', 'js/core/quests.js',
-  'js/core/store.js', 'js/core/timer.js', 'js/core/quotes.js',
+  'js/core/store.js', 'js/core/timer.js', 'js/core/quotes.js', 'js/core/water.js', 'js/core/habits.js',
   'js/ui/dom.js', 'js/ui/sound.js', 'js/ui/moments.js', 'js/ui/greeting.js', 'js/ui/setup.js', 'js/ui/backup.js',
-  'js/ui/today.js', 'js/ui/train.js', 'js/ui/bag.js', 'js/ui/todo.js', 'js/ui/progress.js', 'js/ui/settings.js',
+  'js/ui/today.js', 'js/ui/train.js', 'js/ui/bag.js', 'js/ui/todo.js', 'js/ui/progress.js', 'js/ui/settings.js', 'js/ui/plates.js', 'js/ui/water.js', 'js/ui/habits.js',
   'assets/icons/icon-180.png', 'assets/icons/icon-192.png', 'assets/icons/icon-512.png',
   ...['e', 'd', 'c', 'b', 'a', 's'].map((r) => `assets/warrior/rank-${r}.jpg`),
 ];

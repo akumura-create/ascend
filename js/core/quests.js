@@ -27,7 +27,7 @@ export function questsFor(key, state) {
   return [
     { id: 'train', label: sunday ? 'Rest day' : 'Train', target: 1, unit: '', value: trainedOn(key, state) ? 1 : 0, done: sunday || trainedOn(key, state), auto: sunday },
     { id: 'steps', label: 'Steps', target: STEP_GOAL, unit: '', value: d.steps || 0, done: (d.steps || 0) >= STEP_GOAL, auto: false },
-    { id: 'water', label: 'Water', target: water, unit: 'ml', value: d.waterMl || 0, done: (d.waterMl || 0) >= water, auto: false },
+    { id: 'water', label: 'Water', target: water, unit: 'ml', value: d.waterMl || 0, done: (d.waterMl || 0) + 0.5 >= water, auto: false },
     { id: 'protein', label: 'Protein', target: protein, unit: 'g', value: d.proteinG || 0, done: (d.proteinG || 0) >= protein, auto: false },
     { id: 'sleep', label: `In bed by ${p.bedtime}`, target: 1, unit: '', value: d.sleep ? 1 : 0, done: !!d.sleep, auto: false },
     { id: 'breaks', label: 'Work breaks', target: BREAK_GOAL, unit: '', value: d.breaks || 0, done: weekend || (d.breaks || 0) >= BREAK_GOAL, auto: weekend },

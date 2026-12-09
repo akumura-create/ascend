@@ -6,6 +6,8 @@ import { quoteOfDay, quoteByTag, randomQuote } from '../core/quotes.js';
 import { weekdayIndex, addDays, mondayOf } from '../core/dates.js';
 import { SCHEDULE, SESSIONS, MAIN_LIFTS, findExercise } from '../core/program.js';
 import { backupNow } from './backup.js';
+import { openWater, waterRow } from './water.js';
+import { habitsSection } from './habits.js';
 
 let shownQuote = null;
 let shownFor = null;
@@ -73,6 +75,7 @@ export function render(root, ctx) {
 
   for (const q of qs) group.append(questRow(q, ctx, updateDay, wd));
   root.append(group);
+  root.append(...habitsSection(ctx));
 }
 
 function questRow(q, ctx, updateDay, wd) {
@@ -103,7 +106,7 @@ function questRow(q, ctx, updateDay, wd) {
     case 'steps':
       return row((q.value || 0).toLocaleString(), () => editValue('Steps today (from the Health app)', 'steps'));
     case 'water':
-      return adder('waterMl', [250, 500], 'ml', (v, t) => `${+(v / 1000).toFixed(2)} / ${+(t / 1000).toFixed(2)} L`);
+      return row('', () => openWater(ctx, updateDay), waterRow(q));
     case 'protein':
       return adder('proteinG', [20, 40], 'g', (v, t) => `${v} / ${t} g`);
     case 'sleep':

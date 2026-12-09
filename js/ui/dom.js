@@ -36,14 +36,16 @@ export function icon(name) {
   return s;
 }
 
-export function ring(size, stroke, fraction, color = '#fff', track = '#2c2c2e') {
+let ringN = 0;
+export function ring(size, stroke, fraction, color = null, track = 'rgba(255,255,255,.1)') {
+  const gid = `rg${++ringN}`;
   const r = (size - stroke) / 2, c = 2 * Math.PI * r;
   const f = Math.max(0, Math.min(1, fraction));
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   s.setAttribute('viewBox', `0 0 ${size} ${size}`);
   s.setAttribute('width', size); s.setAttribute('height', size);
-  s.innerHTML = `<circle cx="${size / 2}" cy="${size / 2}" r="${r}" stroke="${track}" stroke-width="${stroke}" fill="none"/>
-    <circle cx="${size / 2}" cy="${size / 2}" r="${r}" stroke="${color}" stroke-width="${stroke}" fill="none" stroke-linecap="round"
+  s.innerHTML = `<defs><linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a78bfa"/><stop offset="1" stop-color="#22d3ee"/></linearGradient></defs><circle cx="${size / 2}" cy="${size / 2}" r="${r}" stroke="${track}" stroke-width="${stroke}" fill="none"/>
+    <circle cx="${size / 2}" cy="${size / 2}" r="${r}" stroke="${color || `url(#${gid})`}" stroke-width="${stroke}" fill="none" stroke-linecap="round"
       stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - f)}" style="transition: stroke-dashoffset .3s"/>`;
   return s;
 }

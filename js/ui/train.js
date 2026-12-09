@@ -1,7 +1,8 @@
 // Train: today's session, set logging, rest timer, warm-ups, plates, Episodes and the finish flow.
 import { h, sheet, uid, icon } from './dom.js';
+import { plateField } from './plates.js';
 import { SESSIONS, SCHEDULE, LIFT_SESSIONS, MOTTO } from '../core/program.js';
-import { suggestNext, isRecord, warmups, platesPerSide, deloadSets, techniqueName } from '../core/progression.js';
+import { suggestNext, isRecord, warmups, deloadSets, techniqueName } from '../core/progression.js';
 import { programWeek, isDeloadWeek, arcFor, episodeNumber, weekdayIndex, addDays, daysBetween } from '../core/dates.js';
 import { restTimer, remainingMs, restSecondsFor, fmt } from '../core/timer.js';
 import { totalXp, finishedWorkouts, recordsIn, isLimitBreak, previousSets, setsFor, liftGain, rankFromProgress, progressFacts, RANKS, liftHistory } from '../core/xp.js';
@@ -182,11 +183,14 @@ function renderActive(root, ctx, w) {
     }
     const isNext = i === logged.length;
     const lastW = logged.at(-1)?.weight;
-    const wIn = h('input', { class: 'input num', type: 'number', inputmode: 'decimal', step: '2.5', value: lastW ?? sug.weight ?? '', placeholder: 'lb', disabled: !isNext });
+    const startW = lastW ?? sug.weight ?? '';
+    // Barbell lifts load by tapping plates; everything else (dumbbells, cables, added weight) is typed.
+    const wIn = ex.kind === 'barbell' ? plateField(startW, { disabled: !isNext })
+      : (() => { const el = h('input', { class: 'input num', type: 'number', inputmode: 'decimal', step: '2.5', value: startW, placeholder: 'lb', disabled: !isNext }); return { el, get value() { return el.value; }, focus: () => el.focus() }; })();
     const rIn = h('input', { class: 'input num', type: 'number', inputmode: 'numeric', value: sug.reps || '', placeholder: ex.kind === 'timed' ? 's' : 'reps', disabled: !isNext });
     rows.append(h('div', { class: 'set' + (isNext ? '' : ' next'), style: isNext ? {} : { opacity: 0.45 } },
       h('span', { class: 'n' }, i + 1),
-      weighted ? h('span', { class: 'cellwrap' }, wIn) : h('span', { class: 'small' }, ex.kind === 'timed' ? 'hold' : 'body weight'),
+      weighted ? h('span', { class: 'cellwrap' }, wIn.el) : h('span', { class: 'small' }, ex.kind === 'timed' ? 'hold' : 'body weight'),
       h('span', { class: 'cellwrap' }, rIn, h('span', { class: 'unit' }, ex.kind === 'timed' ? 's' : '')),
       h('button', { class: 'chk' + (isNext ? '' : ''), 'aria-label': 'Log set', disabled: !isNext, onClick: () => {
         const weight = weighted ? Number(wIn.value) : 0;
@@ -197,10 +201,6 @@ function renderActive(root, ctx, w) {
       } })));
   }
   card.append(rows);
-  if (ex.kind === 'barbell') {
-    const wt = logged.at(-1)?.weight ?? sug.weight;
-    if (wt) card.append(h('button', { class: 'small', style: { marginTop: '8px', textDecoration: 'underline' }, onClick: () => showPlates(wt) }, `Plates for ${wt} lb`));
-  }
   root.append(card);
 
   if (logged.length && isRecord(logged, prev)) {
@@ -260,13 +260,6 @@ function restBar(ctx, w) {
   tick();
   const iv = setInterval(tick, 250);
   return () => { clearInterval(iv); el.remove(); };
-}
-
-function showPlates(weight) {
-  const p = platesPerSide(weight);
-  sheet(`${weight} lb`, h('div', { style: { display: 'flex', flexDirection: 'column', gap: '8px' } },
-    h('div', { class: 'sub' }, '45 lb bar. Load each side with:'),
-    h('div', { style: { fontSize: '24px', fontWeight: 600 }, class: 'num' }, p === null ? 'Can’t make this weight' : p.length ? p.join(' · ') : 'Empty bar')));
 }
 
 function confirmQuit(ctx, w) {

@@ -2,8 +2,9 @@
 import { questsFor, dayComplete, STEP_GOAL } from './quests.js';
 import { isRecord } from './progression.js';
 import { SESSIONS, MAIN_LIFTS } from './program.js';
+import { habitCheckins } from './habits.js';
 
-export const XP = { quest: 10, set: 5, workout: 50, record: 25, allQuests: 50, todo: 5, penalty: 20, limitBreak: 100, round: 5 };
+export const XP = { quest: 10, set: 5, workout: 50, record: 25, allQuests: 50, todo: 5, habit: 5, penalty: 20, limitBreak: 100, round: 5 };
 
 export const RANKS = ['E', 'D', 'C', 'B', 'A', 'S'];
 
@@ -78,6 +79,7 @@ export function totalXp(state) {
     if (isLimitBreak(state, w)) xp += XP.limitBreak;
   }
   xp += state.todos.filter((t) => t.done).length * XP.todo;
+  xp += habitCheckins(state) * XP.habit;
   xp += (state.penaltyLog.length + (state.penalty?.done ? 1 : 0)) * XP.penalty;
   return xp;
 }

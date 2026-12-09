@@ -78,3 +78,17 @@ export function techniqueName(liftId, gainLb) {
   const [, f] = TIERS.find(([min]) => (gainLb || 0) >= min);
   return f(base);
 }
+
+export const PLATES = [45, 35, 25, 10, 5, 2.5];
+export const BAR_LB = 45;
+export const MAX_PER_SIDE = 10;
+
+export const weightFromPlates = (side, bar = BAR_LB) => bar + 2 * side.reduce((a, x) => a + x, 0);
+
+// Plates for a weight that no plate combination hits exactly (e.g. an old typed 52 lb): the closest load at or below it.
+export function platesBelow(total, bar = BAR_LB, plates = PLATES) {
+  let side = Math.max(0, (total - bar) / 2);
+  const out = [];
+  for (const p of plates) while (side >= p - 1e-9) { out.push(p); side -= p; }
+  return out;
+}

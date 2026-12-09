@@ -9,6 +9,7 @@ export function defaultState() {
     days: {},
     workouts: [],
     todos: [],
+    habits: [],
     weights: [],
     favorites: [],
     penalty: null,
@@ -52,7 +53,7 @@ export function importBackup(text) {
   const s = data.state;
   const ok = s.version === 1 && isObj(s.days) && Object.values(s.days).every(isObj)
     && ['workouts', 'todos'].every((k) => Array.isArray(s[k]) && s[k].every(isObj))
-    && ['weights', 'favorites', 'penaltyLog'].every((k) => s[k] === undefined || (Array.isArray(s[k]) && s[k].every(isObj)))
+    && ['weights', 'favorites', 'penaltyLog', 'habits'].every((k) => s[k] === undefined || (Array.isArray(s[k]) && s[k].every(isObj)))
     && (s.shadowsDefeated === undefined || (Array.isArray(s.shadowsDefeated) && s.shadowsDefeated.every((x) => typeof x === 'string')))
     && [s.profile, s.penalty].every((v) => v == null || isObj(v))
     && ['streak', 'bestStreak'].every((k) => s[k] === undefined || Number.isFinite(s[k]));

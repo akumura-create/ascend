@@ -109,7 +109,7 @@ function renderRunning(root, ctx, w) {
       time.textContent = fmt(p.remainingMs);
       time.classList.toggle('burst', inBurst && !tm.pausedAt);
       roundTxt.textContent = `Round ${p.round} of ${tm.rounds}`;
-      ringBox.replaceChildren(ring(size, 12, frac, p.kind === 'work' ? '#ff453a' : '#fff'));
+      ringBox.replaceChildren(ring(size, 12, frac, p.kind === 'work' ? '#ff5d73' : '#22d3ee'));
       ringBox.firstChild.style.width = '100%'; ringBox.firstChild.style.height = '100%';
       segs.replaceChildren(...Array.from({ length: tm.rounds }, (_, i) => h('span', { class: i + 1 < p.round || (i + 1 === p.round && p.kind === 'rest') ? 'on' : i + 1 === p.round ? 'cur' : '' })));
       burst.textContent = p.kind === 'work' ? (inBurst ? 'Burst — everything you have' : `All-out burst in ${fmt(p.burstInMs)}`) : 'Breathe. Shake it out.';
