@@ -1,0 +1,83 @@
+// Tiny DOM helpers shared by every screen.
+
+export function h(tag, attrs = {}, ...children) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2).toLowerCase(), v);
+    else if (k === 'html') el.innerHTML = v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of children.flat(Infinity)) {
+    if (c == null || c === false) continue;
+    el.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  }
+  return el;
+}
+
+const ICONS = {
+  home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  train: '<path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/>',
+  todo: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
+  progress: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  back: '<path d="M15 18l-6-6 6-6"/>',
+  next: '<path d="M9 18l6-6-6-6"/>',
+  close: '<path d="M18 6L6 18M6 6l12 12"/>',
+  refresh: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/>',
+};
+
+export function icon(name) {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  s.setAttribute('viewBox', '0 0 24 24');
+  s.innerHTML = ICONS[name] || '';
+  return s;
+}
+
+export function ring(size, stroke, fraction, color = '#fff', track = '#2c2c2e') {
+  const r = (size - stroke) / 2, c = 2 * Math.PI * r;
+  const f = Math.max(0, Math.min(1, fraction));
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  s.setAttribute('viewBox', `0 0 ${size} ${size}`);
+  s.setAttribute('width', size); s.setAttribute('height', size);
+  s.innerHTML = `<circle cx="${size / 2}" cy="${size / 2}" r="${r}" stroke="${track}" stroke-width="${stroke}" fill="none"/>
+    <circle cx="${size / 2}" cy="${size / 2}" r="${r}" stroke="${color}" stroke-width="${stroke}" fill="none" stroke-linecap="round"
+      stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - f)}" style="transition: stroke-dashoffset .3s"/>`;
+  return s;
+}
+
+export function sheet(title, body, { onClose } = {}) {
+  const close = () => { scrim.remove(); onClose?.(); };
+  const scrim = h('div', { class: 'scrim', onClick: (e) => { if (e.target === scrim) close(); } },
+    h('div', { class: 'sheet' }, h('div', { class: 'head' }, h('h3', {}, title), h('button', { class: 'iconbtn', onClick: close, 'aria-label': 'Close' }, icon('close'))), body));
+  document.body.append(scrim);
+  return close;
+}
+
+export function longPress(el, fn, ms = 500) {
+  let t = null, fired = false;
+  const start = () => { fired = false; t = setTimeout(() => { fired = true; fn(); }, ms); };
+  const cancel = () => clearTimeout(t);
+  el.addEventListener('pointerdown', start);
+  el.addEventListener('pointerup', cancel);
+  el.addEventListener('pointerleave', cancel);
+  el.addEventListener('pointercancel', cancel);
+  el.addEventListener('contextmenu', (e) => e.preventDefault());
+  return () => fired;
+}
+
+export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+
+const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+export function longDate(key, wd) {
+  const [, m, d] = key.split('-').map(Number);
+  return `${DAY_NAMES[wd]}, ${d} ${MONTHS[m - 1]}`;
+}
+export function shortDate(key) {
+  const [, m, d] = key.split('-').map(Number);
+  return `${d} ${MONTHS[m - 1].slice(0, 3)}`;
+}
+export { DAY_NAMES };
