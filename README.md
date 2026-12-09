@@ -18,11 +18,12 @@ Reon's personal level-up training app: a home-screen web app for iPhone. Your da
 
 ## What is inside
 
-- **Today**: quote, level, editable quests, System quest, habits.
-- **Schedule**: your fixed blocks (e.g. work 9 to 5) plus a suggested day around them.
-- **Train**: lifting and bag rounds, with a final-30-seconds push.
-- **Yukino**: advisor that reads your app data. Works offline; optional AI mode with your own Anthropic API key (billed to you).
-- **More**: To-Do, Notes, Library (reading), Goals, Progress, Research, Settings.
+- **Dashboard**: what is on now, priorities, quests, habits, System challenge.
+- **Schedule**: your events (once or weekly, with reminders) plus a suggested day around them.
+- **Quests**: your own quests with difficulty, XP, deadlines, recurrence, history and milestones.
+- **Train**: lifting, and a configurable boxing timer with PUSH MODE.
+- **Assistant** (tap your warrior): rename it in Settings. Without an API key it only runs commands and data reports. With your own Anthropic key it converses and can add tasks, notes, events, quests, goals and flashcards.
+- **More**: Notes, Reading Room, Analytics, Daily Reflection, Focus, Goals & Skills, To-Do, Progress, Research, Settings.
 
 ## Updating the app
 
@@ -31,12 +32,12 @@ After a change is pushed to GitHub, open the app on your phone. An **"Update rea
 ## Your data
 
 - Everything is stored on the phone, in the app's own storage.
-- On Sundays the report has a **Back up now** button. It saves a backup file to Files or iCloud Drive. You can also export or import in **Progress → ⚙ Settings**.
+- On Sundays the report has a **Back up now** button. It saves a backup file to Files or iCloud Drive. You can also export or import in **More → Settings**.
 - If you delete the home-screen app, your data goes with it, so keep a backup.
 
 ## Things a web app can't do on iPhone
 
-- **No reminder notifications.** Use iPhone Reminders or alarms for "train at 6" or "drink water".
+- **Reminders only while open.** Event reminders and quest alerts fire while the app is open or recently in the background. For anything that must reach you, use iPhone alarms.
 - **Steps are typed in.** Check the Health app in the evening and tap Steps.
 - **Sound** needs the ringer switch on. The bag timer keeps the screen awake while it runs.
 

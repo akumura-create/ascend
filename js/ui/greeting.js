@@ -13,7 +13,7 @@ export function playGreeting({ name, level, levelFraction, quote }) {
   return new Promise((resolve) => {
     const r = 72, c = 2 * Math.PI * r;
     const off = c * (1 - Math.max(0.04, levelFraction));
-    const ringSvg = `<svg viewBox="0 0 150 150"><circle cx="75" cy="75" r="${r}" stroke="#1c1c1e"/><circle class="fg" cx="75" cy="75" r="${r}"
+    const ringSvg = `<svg viewBox="0 0 150 150"><circle cx="75" cy="75" r="${r}" stroke="#1c1c20"/><circle class="fg" cx="75" cy="75" r="${r}"
       stroke-dasharray="${c}" stroke-dashoffset="${c}" style="--off:${off}"/></svg>`;
     const letters = [...name].map((ch, i) => h('span', { style: { animationDelay: `${2.1 + i * 0.12}s` } }, ch));
     const el = h('div', { class: 'greet' },

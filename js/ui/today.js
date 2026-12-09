@@ -11,6 +11,14 @@ import { habitsSection } from './habits.js';
 import { openQuestEditor } from './quests-edit.js';
 import { summon, showAlert, completeAlert, abandonAlert } from './system.js';
 import { activeAlert } from '../core/system.js';
+import { missionRow } from './missions.js';
+import { statusOf } from '../core/missions.js';
+import { buildDay, dayStatus, clock, toHHMM } from '../core/schedule.js';
+import { priorities } from '../core/assistant.js';
+import { snapshot } from '../core/insights.js';
+import { quickCapture } from './notes.js';
+import { send } from './yukino.js';
+import { assistantName, nowMin } from './forms.js';
 
 let shownQuote = null;
 let shownFor = null;
@@ -35,7 +43,9 @@ export function render(root, ctx) {
     if (!wasDone && dayComplete(today, ctx.state)) ctx.moment('banner', 'Daily quests complete', '+50 XP · streak secured', { icon: '✓' });
   };
 
-  root.append(h('div', {}, h('div', { class: 'eyebrow' }, longDate(today, wd)), h('div', { class: 'title' }, 'Today')));
+  root.append(h('div', {}, h('div', { class: 'eyebrow' }, longDate(today, wd)), h('div', { class: 'title' }, 'Dashboard')));
+
+  root.append(command(ctx));
 
   if (wd === 6) root.append(sundayReport(ctx));
 
@@ -78,8 +88,30 @@ export function render(root, ctx) {
 
   for (const q of qs) group.append(questRow(q, ctx, updateDay, wd));
   root.append(group);
+  const mine = state.missions.filter((q) => statusOf(state, q, today) === 'active');
+  root.append(h('div', { class: 'sechead' }, h('h3', {}, 'Your quests'), h('button', { class: 'btn sm', onClick: () => ctx.go('quests') }, 'All')));
+  root.append(mine.length ? h('div', { class: 'group' }, mine.slice(0, 4).map((q) => missionRow(ctx, q))) : h('button', { class: 'card tap sub', onClick: () => ctx.go('quests') }, 'No quests of your own due. Create one.'));
   root.append(...systemSection(ctx));
   root.append(...habitsSection(ctx));
+}
+
+// Where the day stands, what matters next, and quick ways in.
+function command(ctx) {
+  const st = dayStatus(buildDay(ctx.state, ctx.today), nowMin());
+  const top = priorities(snapshot(ctx.state, ctx.today)).slice(0, 3);
+  const brief = (text) => () => { ctx.go('yukino'); send(ctx, text); };
+  return h('div', { class: 'card stack command' },
+    h('button', { class: 'row', onClick: () => ctx.go('schedule') },
+      h('span', { class: 'grow' }, h('span', { class: 'eyebrow' }, 'Now'), h('b', { class: 'block' }, st.current?.title || 'Open time'),
+        h('span', { class: 'sub' }, st.next ? `Next: ${st.next.title} at ${clock(toHHMM(st.next.start))}` : 'Nothing else today.')),
+      st.left != null ? h('span', { class: 'pill red' }, `${st.left} min`) : null),
+    h('div', { class: 'pbar' }, h('i', { style: { width: `${st.pct}%` } })),
+    top.length ? h('div', { class: 'sub' }, `Priorities: ${top.join(' · ')}`) : null,
+    h('div', { class: 'row wrap' },
+      h('button', { class: 'btn sm', onClick: brief(nowMin() >= 18 * 60 ? 'End of day review' : 'Brief me') }, nowMin() >= 18 * 60 ? `Day review with ${assistantName(ctx.state)}` : `Briefing from ${assistantName(ctx.state)}`),
+      h('button', { class: 'btn sm', onClick: () => quickCapture(ctx) }, 'Quick note'),
+      h('button', { class: 'btn sm', onClick: () => ctx.go('focus') }, 'Focus'),
+      h('button', { class: 'btn sm', onClick: () => ctx.go('reflect') }, 'Reflect')));
 }
 
 function systemSection(ctx) {

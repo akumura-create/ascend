@@ -10,7 +10,7 @@ const sets = (exId, w, r, n) => Array.from({ length: n }, () => ({ exId, weight:
 const wk = (id, key, sessionId, s) => ({ id, key, sessionId, finished: true, sets: s });
 
 test('XP values match the design', () => {
-  assert.deepEqual(XP, { quest: 10, set: 5, workout: 50, record: 25, allQuests: 50, system: 15, reading: 10, todo: 5, habit: 5, penalty: 20, limitBreak: 100, round: 5 });
+  assert.deepEqual(XP, { quest: 10, set: 5, workout: 50, record: 25, allQuests: 50, system: 15, systemCap: 3, focus: 10, reflection: 5, reading: 10, todo: 5, habit: 5, penalty: 20, limitBreak: 100, round: 5 });
 });
 test('level curve', () => {
   assert.equal(xpToNext(1), 100);

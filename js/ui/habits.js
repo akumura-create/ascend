@@ -3,7 +3,7 @@ import { h, sheet, uid } from './dom.js';
 import { habitsDoneOn, cleanName, habitStreak, HABIT_HORIZON, MAX_HABITS } from '../core/habits.js';
 
 const form = (title, { name = '', cue = '', saveLabel, onSave, onDelete }) => {
-  const when = h('input', { class: 'input', placeholder: 'When? (e.g. after my morning coffee)', value: cue, maxlength: 80 });
+  const when = h('input', { class: 'input', placeholder: 'When and where? (e.g. after coffee, at my desk)', value: cue, maxlength: 80 });
   const input = h('input', { class: 'input', placeholder: 'e.g. Read 10 pages', value: name, maxlength: 40, enterkeyhint: 'done' });
   let close;
   const save = () => { const v = cleanName(input.value); if (!v) { input.focus(); return; } close(); onSave(v, when.value.trim()); };

@@ -23,11 +23,17 @@ import * as goals from './ui/goals.js';
 import * as research from './ui/research.js';
 import * as more from './ui/more.js';
 import * as yukino from './ui/yukino.js';
+import * as quests from './ui/missions.js';
+import * as analytics from './ui/analytics.js';
+import * as reflect from './ui/reflect.js';
+import * as focus from './ui/focus.js';
+import * as companion from './ui/companion.js';
+import { checkReminders } from './ui/reminders.js';
 import { maybeAlert } from './ui/system.js';
 
-const SCREENS = { today, train, bag, todo, progress, settings, schedule, notes, reading, goals, research, more, yukino };
-const TABS = [['today', 'home', 'Today'], ['schedule', 'clock', 'Schedule'], ['train', 'train', 'Train'], ['yukino', 'chat', 'Yukino'], ['more', 'grid', 'More']];
-const TAB_OF = { bag: 'train', settings: 'more', progress: 'more', todo: 'more', notes: 'more', reading: 'more', goals: 'more', research: 'more' };
+const SCREENS = { today, train, bag, todo, progress, settings, schedule, notes, reading, goals, research, more, yukino, quests, analytics, reflect, focus };
+const TABS = [['today', 'home', 'Dashboard'], ['schedule', 'clock', 'Schedule'], ['quests', 'quest', 'Quests'], ['train', 'train', 'Train'], ['more', 'grid', 'More']];
+const TAB_OF = { bag: 'train', settings: 'more', progress: 'more', todo: 'more', notes: 'more', reading: 'more', goals: 'more', research: 'more', yukino: 'more', analytics: 'more', reflect: 'more', focus: 'more' };
 
 const query = new URLSearchParams(location.search);
 const todayKey = () => query.get('today') || dayKey(new Date());
@@ -46,11 +52,13 @@ const ctx = {
   update(fn, { render: doRender = true } = {}) {
     const level = () => { try { return levelFromXp(totalXp(state)).level; } catch { return 0; } };
     const before = level();
+    const was = state.profile ? companion.snapshotProgress(state, todayKey()) : null;
     const draft = structuredClone(state);
     state = fn(draft) || draft;
     save(state);
     const after = level();
     if (doRender) render();
+    if (was) companion.react(was, companion.snapshotProgress(state, todayKey()));
     if (after > before && before > 0) moments.levelUp(after);
   },
   go(tab, p = {}) {
@@ -80,7 +88,7 @@ function render() {
   const root = document.getElementById('app');
   document.body.classList.toggle('library', current() === 'reading');
   root.replaceChildren();
-  try { renderScreen(root); } catch (e) { safeMode(root, e); }
+  try { renderScreen(root); companion.mount(ctx, current()); } catch (e) { safeMode(root, e); }
 }
 
 // If saved data ever breaks a screen, never show a blank app: offer export and import instead.
@@ -145,12 +153,14 @@ document.addEventListener('visibilitychange', () => {
   swReg?.update().catch(() => {});
   const changed = roll();
   if (changed || renderedDay !== todayKey()) render();
+  checkReminders(ctx);
   maybeAlert(ctx);
 });
 
 roll();
 render();
-greet().then(() => maybeAlert(ctx));
+greet().then(() => { checkReminders(ctx); companion.observe(ctx); maybeAlert(ctx); });
+setInterval(() => checkReminders(ctx), 30 * 1000);
 setInterval(() => { if (document.visibilityState === 'visible') maybeAlert(ctx); }, 5 * 60 * 1000);
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') {

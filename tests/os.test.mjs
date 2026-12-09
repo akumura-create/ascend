@@ -35,7 +35,8 @@ test('a day with every quest hidden is never complete', () => {
 
 test('schedule fits suggestions around fixed blocks without overlaps', () => {
   const s = { ...base(), blocks: [{ id: 'w', title: 'Work', start: '09:00', end: '17:00', days: [0, 1, 2, 3, 4] }] };
-  const { items, busyHours } = buildDay(s, MON);
+  const { items: all, busyHours } = buildDay(s, MON);
+  const items = all.filter((b) => b.id !== 'auto:lunch'); // lunch sits inside the work block on purpose
   assert.equal(busyHours, 8);
   for (let i = 1; i < items.length; i++) assert.ok(items[i].start >= items[i - 1].end, items[i].title);
   assert.ok(items.some((b) => b.id === 'auto:train' && b.start === 18 * 60));
@@ -49,7 +50,7 @@ test('system alerts respect hours, gap and daily limit', () => {
   assert.equal(shouldAlert({ ...base(), system: { enabled: true, perDay: 2, lastAt: noon - 1000, log: [] } }, MON, noon), false);
   const two = [{ key: MON, status: 'done' }, { key: MON, status: 'done' }];
   assert.equal(shouldAlert({ ...base(), system: { enabled: true, perDay: 2, lastAt: 0, log: two } }, MON, noon), false);
-  assert.ok(SYSTEM_QUESTS.includes(pickQuest(base(), ['mind'], () => 0.5)));
+  assert.ok(SYSTEM_QUESTS.some((q) => q.text === pickQuest(base(), { weak: ['Intellectual'], rand: () => 0.5 }).text));
 });
 
 test('page turns count only forward progress and finish books', () => {
@@ -74,8 +75,7 @@ test('assistant commands produce actions', () => {
 
 test('assistant answers from app data', () => {
   assert.match(ask('brief me').text, /Today is Upper A/);
-  assert.match(ask("I'm too tired to train").text, /ten minutes/);
-  assert.match(ask('why do habits take so long').text, /Singh/);
+  assert.match(ask("I'm feeling chatty").text, /AI is unavailable/);
   assert.match(contextText({ state: base(), today: MON, nowMin: 480 }), /Quests: Train \[open\]/);
 });
 

@@ -58,9 +58,9 @@ export function snapshot(state, today) {
 export function weakAreas(state, today) {
   const bad = new Set(questRates(state, today).filter((r) => r.rate < 0.5).map((r) => r.id));
   const out = [];
-  if (bad.has('water') || bad.has('protein') || bad.has('sleep')) out.push('health');
-  if (bad.has('steps') || bad.has('train') || bad.has('breaks')) out.push('body');
-  if (state.todos.some((t) => !t.done && t.due && t.due < today)) out.push('focus');
-  if (readOn(state, addDays(today, -1)).min < goalMinutes(state)) out.push('mind');
+  if (bad.has('water') || bad.has('protein') || bad.has('sleep')) out.push('Discipline');
+  if (bad.has('steps') || bad.has('train') || bad.has('breaks')) out.push('Physical');
+  if (state.todos.some((t) => !t.done && t.due && t.due < today)) out.push('Productivity');
+  if (readOn(state, addDays(today, -1)).min < goalMinutes(state)) out.push('Intellectual');
   return out;
 }

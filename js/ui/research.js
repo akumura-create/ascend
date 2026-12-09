@@ -1,33 +1,32 @@
-// What the app is built on: papers found on PubMed, what they say, and what the app does about it.
+// The evidence behind features, found on PubMed. Established = reviews or large trials; emerging = limited or indirect.
 import { h } from './dom.js';
 import { header } from './forms.js';
 
-const PAPERS = [
-  { title: 'Habits take about two months', cite: 'Singh et al., Healthcare, 2024 (systematic review and meta-analysis)', doi: '10.3390/healthcare12232488',
-    finding: 'Median time to form a health habit was about 59–66 days, with a very wide range (4–335). Morning and self-chosen habits tended to be stronger.',
-    app: 'Habits show a streak toward 66 days, and you choose your own.' },
-  { title: 'Track it and record it', cite: 'Harkin et al., Psychological Bulletin, 2016 (138 randomised studies)', doi: '10.1037/bul0000025',
-    finding: 'Prompting people to monitor progress improved goal attainment, with larger effects when progress was physically recorded or reported.',
-    app: 'Daily check-ins, goal steps, reading log, Sunday Report and Yukino’s end-of-day review.' },
-  { title: 'Decide in advance: if-then plans', cite: 'McWilliams et al., Health Psychology, 2019 (meta-analysis, smoking cessation)', doi: '10.1037/hea0000768',
-    finding: 'Forming implementation intentions helped people quit smoking, though studies varied a lot. Evidence for other behaviours differs.',
-    app: 'Each habit has an optional cue: when you will do it, decided in advance.' },
-  { title: 'Sleep is training', cite: 'Bonnar et al., Sports Medicine, 2018 (systematic review, athletes)', doi: '10.1007/s40279-017-0832-x',
-    finding: 'Of the sleep interventions reviewed, sleeping longer had the most beneficial effects on performance. The studies were small.',
-    app: 'The schedule protects an 8.5 hour sleep window and a wind-down block.' },
-  { title: 'Break up long sitting', cite: 'Chueh et al., BMJ Open, 2022 (systematic review)', doi: '10.1136/bmjopen-2021-050458',
-    finding: 'Some trials found cognitive benefits from short activity breaks, but the evidence is limited and mixed.',
-    app: 'Work-break quest and a daily walk block, without promising a sharper mind.' },
+const P = [
+  ['Habit formation', 'Emerging', 'Time to Form a Habit: A Systematic Review and Meta-Analysis of Health Behaviour Habit Formation and Its Determinants', 'Singh, Murphy, Maher, Smith', 2024, 'Healthcare', '10.3390/healthcare12232488', 'Median 59–66 days to form a health habit, range 4–335; most studies were at high risk of bias.', 'Habit streaks count toward 66 days; you choose your own habits.'],
+  ['Goal setting', 'Established', 'The effectiveness of multi-component goal setting interventions for changing physical activity behaviour', 'McEwan, Harden, Zumbo, Sylvester, Kaulius, Ruissen, Dowd, Beauchamp', 2016, 'Health Psychology Review', '10.1080/17437199.2015.1104258', 'Goal setting had a medium positive effect on physical activity (d = 0.55).', 'Goals with milestones, quest difficulty and a prompt to step up after a solid streak.'],
+  ['Implementation intentions', 'Emerging outside smoking', 'Beyond "planning": A meta-analysis of implementation intentions to support smoking cessation', 'McWilliams, Bellhouse, Yorke, Lloyd, Armitage', 2019, 'Health Psychology', '10.1037/hea0000768', 'If-then plans raised quit rates, with large differences between studies.', '“When and where” field on quests and habits.'],
+  ['Self-monitoring', 'Established', 'Does monitoring goal progress promote goal attainment? A meta-analysis of the experimental evidence', 'Harkin, Webb, Chang, Prestwich, Conner, Kellar, Benn, Sheeran', 2016, 'Psychological Bulletin', '10.1037/bul0000025', 'Monitoring progress improved goal attainment (d = 0.40), more so when recorded.', 'Check-ins, Analytics, weekly briefing and miss reasons.'],
+  ['Active recall', 'Established', 'Active recall strategies associated with academic achievement in young adults: A systematic review', 'Xu, Wu, Filip, Patel, Bernstein, Tanveer, Syed, Kotroczo', 2024, 'Journal of Affective Disorders', '10.1016/j.jad.2024.03.010', 'Flashcards, self-testing and concept mapping were linked with better results.', 'Flashcards hide the answer until you have tried.'],
+  ['Spaced repetition', 'Established', 'The Effect of Spaced Repetition on Learning and Knowledge Transfer in a Large Cohort of Practicing Physicians', 'Price, Wang, O’Neill, Morgan, Chodavarapu, Bazemore, Peterson, Newton', 2025, 'Academic Medicine', '10.1097/ACM.0000000000005856', 'In a randomised study of 26,258 doctors, spaced repetition beat none, and two repeats beat one.', 'Card review dates stretch as you recall them.'],
+  ['Learning techniques', 'Emerging', 'Learning techniques that medical students use for long-term retention', 'Urrizola, Santiago, Arbea', 2023, 'Medical Teacher', '10.1080/0142159X.2022.2137016', 'Cross-sectional: rereading and highlighting went with worse results; metacognition with better.', 'Summaries in your own words, then self-testing.'],
+  ['Exercise and cognition', 'Established', 'Effectiveness of exercise for improving cognition, memory and executive function: a systematic umbrella review', 'Singh, Bennett, Miatke, Dumuid, Curtis, Ferguson and others', 2025, 'British Journal of Sports Medicine', '10.1136/bjsports-2024-108589', 'Exercise, even light, improved cognition, memory and executive function; effects were small to moderate.', 'Walk blocks, training on the schedule and movement challenges.'],
+  ['Breaking up sitting', 'Emerging', 'Acute effect of breaking up prolonged sitting on cognition: a systematic review', 'Chueh, Chen, Hung', 2022, 'BMJ Open', '10.1136/bmjopen-2021-050458', 'Only 3 of 7 small studies found a cognitive benefit.', 'Work-break quest, without promising a sharper mind.'],
+  ['Sleep and memory', 'Established', 'A systematic and meta-analytic review of the impact of sleep restriction on memory formation', 'Crowley, Alderman, Javadi, Tamminen', 2024, 'Neuroscience and Biobehavioral Reviews', '10.1016/j.neubiorev.2024.105929', 'Sleeping 3–6.5 hours impaired memory formation by a small amount.', 'The schedule protects 8.5 hours and a wind-down.'],
+  ['Sleep and performance', 'Emerging', 'Sleep Interventions Designed to Improve Athletic Performance and Recovery', 'Bonnar, Bartel, Kakoschke, Lang', 2018, 'Sports Medicine', '10.1007/s40279-017-0832-x', 'Sleep extension helped athletes most; the studies were small.', 'Bedtime quest and sleep block.'],
+  ['Attention and task switching', 'Uncertain', 'Cognitive control in media multitaskers: Two replication studies and a meta-Analysis', 'Wiradhany, Nieuwenstein', 2017, 'Attention, Perception & Psychophysics', '10.3758/s13414-017-1408-4', 'The link between media multitasking and distractibility was weak and vanished after correcting for small-study bias.', 'Focus mode is offered as a practical tool, not as a proven cure for distraction.'],
+  ['Motivation and rewards', 'Established for activity', 'Evaluating the Effectiveness of Gamification on Physical Activity: Systematic Review and Meta-analysis of Randomized Controlled Trials', 'Mazeas, Duclos, Pereira, Chalabaev', 2022, 'Journal of Medical Internet Research', '10.2196/26779', 'Gamification raised physical activity (g = 0.42), much less at follow-up (g = 0.15).', 'XP and ranks, kept honest with daily caps; they are a nudge, not the goal.'],
+  ['Reflection', 'Emerging', 'The delayed, durable effect of expressive writing on depression, anxiety and stress', 'Guo', 2023, 'British Journal of Clinical Psychology', '10.1111/bjc.12408', 'Expressive writing had a small, delayed benefit. This is not the same as a work journal.', 'Optional five-question daily reflection.'],
 ];
 
 export function render(root) {
-  root.append(header('From PubMed', 'Research'));
-  root.append(h('div', { class: 'sub' }, 'Short summaries in plain words. Open the paper before treating any of it as settled.'));
-  for (const p of PAPERS) {
+  root.append(header('Found on PubMed', 'Research'));
+  root.append(h('div', { class: 'sub' }, 'Plain-language summaries. Check the paper before treating any of it as settled. Interleaving is a study tip the assistant may give; no paper here tests it.'));
+  for (const [topic, level, title, authors, year, journal, doi, finding, used] of P) {
     root.append(h('div', { class: 'card stack' },
-      h('b', {}, p.title),
-      h('div', {}, p.finding),
-      h('div', { class: 'sub' }, `In the app: ${p.app}`),
-      h('a', { class: 'small link', href: `https://doi.org/${p.doi}`, target: '_blank', rel: 'noopener' }, `${p.cite} · doi:${p.doi}`)));
+      h('div', { class: 'row' }, h('span', { class: 'eyebrow grow' }, topic), h('span', { class: 'pill' }, level)),
+      h('b', {}, title), h('div', { class: 'small' }, `${authors} (${year}). ${journal}.`),
+      h('div', {}, finding), h('div', { class: 'sub' }, `In the app: ${used}`),
+      h('a', { class: 'small link', href: `https://doi.org/${doi}`, target: '_blank', rel: 'noopener' }, `doi:${doi}`)));
   }
 }

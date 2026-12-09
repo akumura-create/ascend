@@ -5,7 +5,7 @@ import { SESSIONS, MAIN_LIFTS } from './program.js';
 import { habitCheckins } from './habits.js';
 import { readingGoalDays } from './reading.js';
 
-export const XP = { quest: 10, set: 5, workout: 50, record: 25, allQuests: 50, system: 15, reading: 10, todo: 5, habit: 5, penalty: 20, limitBreak: 100, round: 5 };
+export const XP = { quest: 10, set: 5, workout: 50, record: 25, allQuests: 50, system: 15, systemCap: 3, focus: 10, reflection: 5, reading: 10, todo: 5, habit: 5, penalty: 20, limitBreak: 100, round: 5 };
 
 export const RANKS = ['E', 'D', 'C', 'B', 'A', 'S'];
 
@@ -81,7 +81,18 @@ export function totalXp(state) {
   }
   xp += state.todos.filter((t) => t.done).length * XP.todo;
   xp += habitCheckins(state) * XP.habit;
-  xp += (state.system?.log || []).filter((x) => x.status === 'done').length * XP.system;
+  // Only the first few System quests of a day pay out, so summoning cannot be farmed.
+  const perDay = {};
+  for (const x of state.system?.log || []) {
+    if (x.status !== 'done') continue;
+    perDay[x.key] = (perDay[x.key] || 0) + 1;
+    if (perDay[x.key] <= XP.systemCap) xp += x.xp ?? XP.system;
+  }
+  xp += (state.questLog || []).reduce((n, x) => n + x.xp, 0);
+  const focusDays = {};
+  for (const f of state.focusSessions || []) if (f.min >= 20) focusDays[f.key] = Math.min(2, (focusDays[f.key] || 0) + 1);
+  xp += Object.values(focusDays).reduce((a, b) => a + b, 0) * XP.focus;
+  xp += new Set((state.reflections || []).map((r) => r.key)).size * XP.reflection;
   xp += readingGoalDays(state) * XP.reading;
   xp += (state.goals || []).reduce((n, g) => n + g.steps.filter((s) => s.done).length, 0) * XP.todo;
   xp += (state.penaltyLog.length + (state.penalty?.done ? 1 : 0)) * XP.penalty;

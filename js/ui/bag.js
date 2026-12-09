@@ -5,14 +5,36 @@ import { bagPlan, phaseAt, elapsed, fmt } from '../core/timer.js';
 import { weekdayIndex } from '../core/dates.js';
 import { activeWorkout, startWorkout, finishWorkout } from './train.js';
 import * as sound from './sound.js';
+import { formSheet, field, input, check, stack } from './forms.js';
 
-let roundsChoice = BAG.rounds;
+export const PUSH_LINES = ['PUSH PAST YOUR LIMITS', 'NO EXCUSES', 'FINISH STRONG', 'ONE MORE ROUND', 'YOUR LIMIT IS A MOVING TARGET'];
+
+export const bagCfg = (state) => ({ rounds: BAG.rounds, workSec: BAG.workSec, restSec: BAG.restSec, pushSec: BAG.burstSec, push: true, sound: true, voice: false, ...(state.prefs?.bag || {}) });
 
 const scaleOf = (ctx) => (ctx.fast ? 30 : 1);
-const planFor = (ctx, rounds) => {
-  const k = scaleOf(ctx);
-  return bagPlan({ rounds, workSec: BAG.workSec / k, restSec: BAG.restSec / k, burstSec: BAG.burstSec / k });
+// The running timer keeps the durations it started with, so editing settings cannot shift it mid-round.
+const planFor = (ctx, t) => {
+  const k = scaleOf(ctx), c = { ...bagCfg(ctx.state), ...t };
+  return bagPlan({ rounds: c.rounds, workSec: c.workSec / k, restSec: c.restSec / k, burstSec: (c.push ? Math.min(c.pushSec, c.workSec) : 0) / k });
 };
+
+function editBag(ctx) {
+  const c = bagCfg(ctx.state);
+  const num = (v) => input(v, { type: 'number', inputmode: 'numeric', min: 0 });
+  const rounds = num(c.rounds), work = num(c.workSec), rest = num(c.restSec), push = num(c.pushSec);
+  const on = check('PUSH MODE in the final seconds', c.push), snd = check('Sounds', c.sound), voice = check('Voice announcement', c.voice);
+  const err = h('div', { class: 'sub red' });
+  formSheet('Timer settings', stack(field('Rounds', rounds), field('Round length (seconds)', work), field('Rest length (seconds)', rest), on.el, field('Push starts this many seconds before the bell', push), snd.el, voice.el, err), {
+    onSave: () => {
+      const n = (el, lo, hi) => Math.max(lo, Math.min(hi, Math.round(Number(el.value) || 0)));
+      if (!(Number(work.value) >= 10) || !(Number(rounds.value) >= 1)) { err.textContent = 'At least 1 round of 10 seconds.'; return false; }
+      ctx.update((s) => { s.prefs = { ...s.prefs, bag: { rounds: n(rounds, 1, 30), workSec: n(work, 10, 900), restSec: n(rest, 5, 600), pushSec: n(push, 5, 300), push: on.box.checked, sound: snd.box.checked, voice: voice.box.checked } }; });
+      return true;
+    },
+  });
+}
+
+const say = (text) => { try { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(text)); } catch { /* no voice */ } };
 const elapsedOf = (t, now) => elapsed(t, now) + (t.skipMs || 0);
 
 export function render(root, ctx) {
@@ -24,15 +46,17 @@ export function render(root, ctx) {
 }
 
 function renderSetup(root, ctx, w) {
-  root.append(h('div', {}, h('div', { class: 'eyebrow' }, 'Heavy bag'), h('div', { class: 'title' }, 'Bag Rounds')),
-    h('div', { class: 'sub' }, '3 min work · 1 min rest · push past your limits in the final 30 seconds of every round. Punch from the legs and hips.'),
-    h('div', { class: 'sechead' }, h('h3', {}, 'Rounds')),
-    h('div', { class: 'row' }, [6, 7, 8].map((n) => h('button', { class: 'btn' + (n === roundsChoice ? ' primary' : ''), style: { flex: 1 }, onClick: () => { roundsChoice = n; ctx.render(); } }, n))),
+  const c = bagCfg(ctx.state);
+  const span = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  root.append(h('div', {}, h('div', { class: 'eyebrow' }, 'Combat mode'), h('div', { class: 'title' }, 'Boxing Timer')),
+    h('div', { class: 'card' }, h('b', { class: 'big num' }, `${c.rounds} × ${span(c.workSec)}`), h('div', { class: 'sub' }, `${span(c.restSec)} rest · ${c.push ? `push past your limits in the final ${c.pushSec} s` : 'push mode off'} · sound ${c.sound ? 'on' : 'off'}`)),
+    h('button', { class: 'btn block', onClick: () => editBag(ctx) }, 'Timer settings'),
     h('button', { class: 'btn primary block', style: { marginTop: '8px' }, onClick: () => {
       sound.unlock();
       const id = w?.id || startWorkout(ctx, weekdayIndex(ctx.today) === 5 ? 'bagWalk' : 'bag');
-      ctx.update((s) => { s.workouts.find((x) => x.id === id).timer = { rounds: roundsChoice, startedAt: Date.now(), pausedAt: null, pausedTotal: 0, skipMs: 0 }; });
-      sound.bell();
+      ctx.update((s) => { s.workouts.find((x) => x.id === id).timer = { ...c, startedAt: Date.now(), pausedAt: null, pausedTotal: 0, skipMs: 0 }; });
+      if (c.sound) sound.bell();
+      if (c.voice) say('Round one. Begin.');
     } }, 'Start'),
     h('button', { class: 'btn block', onClick: () => {
       if (w) ctx.update((s) => { s.workouts = s.workouts.filter((x) => x.id !== w.id); });
@@ -42,7 +66,8 @@ function renderSetup(root, ctx, w) {
 
 function renderRunning(root, ctx, w) {
   const t = w.timer;
-  const plan = planFor(ctx, t.rounds);
+  const plan = planFor(ctx, t);
+  const cfg = { ...bagCfg(ctx.state), ...t };
   const size = 280;
 
   if (w.bagDone) return renderDone(root, ctx, w);
@@ -54,7 +79,8 @@ function renderRunning(root, ctx, w) {
   const segs = h('div', { class: 'segs' });
   const burst = h('div', { class: 'sub', style: { textAlign: 'center', minHeight: '18px' } });
   const flash = h('div', { class: 'bag-flash' });
-  const limit = h('div', { class: 'limit hidden', role: 'alert' }, h('b', {}, 'PUSH PAST YOUR LIMITS'), h('span', {}, 'Final 30 seconds'));
+  const pushLine = h('b', {}, PUSH_LINES[0]);
+  const limit = h('div', { class: 'limit hidden', role: 'alert' }, h('span', {}, `PUSH MODE · final ${cfg.pushSec} seconds`), pushLine);
   const pauseBtn = h('button', { class: 'cb p' });
 
   root.append(
@@ -68,7 +94,9 @@ function renderRunning(root, ctx, w) {
         ctx.update((s) => { s.workouts.find((x) => x.id === w.id).timer.skipMs += p.remainingMs; }, { render: false });
       } }, 'Skip'),
       pauseBtn),
-    h('button', { class: 'btn block', style: { marginTop: '10px' }, onClick: () => endEarly(ctx, w) }, 'End session'),
+    h('div', { class: 'row' },
+      h('button', { class: 'btn', style: { flex: 1 }, onClick: () => ctx.update((s) => { const x = s.workouts.find((y) => y.id === w.id); x.timer = null; }) }, 'Reset'),
+      h('button', { class: 'btn', style: { flex: 1 }, onClick: () => endEarly(ctx, w) }, 'End session')),
     flash);
 
   let lastSecond = -1, lastIndex = -1, lastBurst = false, raf = 0, wake = null;
@@ -88,19 +116,22 @@ function renderRunning(root, ctx, w) {
     if (!tm) return;
     const p = phaseAt(plan, elapsedOf(tm, Date.now()));
     if (p.done) {
-      sound.bell();
+      if (cfg.sound) sound.bell();
+      document.body.classList.remove('pushmode');
       ctx.update((s) => { const ww = s.workouts.find((x) => x.id === w.id); ww.bagDone = true; ww.bagRounds = tm.rounds; });
       return;
     }
     const sec = Math.ceil(p.remainingMs / 1000);
     if (p.index !== lastIndex) {
-      if (lastIndex !== -1) { sound.bell(); flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go'); }
+      if (lastIndex !== -1) { if (cfg.sound) sound.bell(); if (cfg.voice) say(p.kind === 'work' ? `Round ${p.round}` : 'Rest'); flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go'); }
       lastIndex = p.index;
     }
-    const inBurst = p.kind === 'work' && p.burstInMs === 0;
+    const inBurst = cfg.push && p.kind === 'work' && p.burstInMs === 0;
+    document.body.classList.toggle('pushmode', inBurst && !tm.pausedAt);
+    if (inBurst) pushLine.textContent = PUSH_LINES[Math.floor((plan[p.index].burstMs - p.remainingMs) / (6000 / scaleOf(ctx))) % PUSH_LINES.length];
     limit.classList.toggle('hidden', !inBurst || !!tm.pausedAt);
     ringBox.classList.toggle('surge', inBurst && !tm.pausedAt);
-    if (inBurst && !lastBurst) { sound.impact(); navigator.vibrate?.([200, 80, 200]); flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go'); }
+    if (inBurst && !lastBurst) { if (cfg.sound) sound.impact(); if (cfg.voice) say('Push past your limits'); navigator.vibrate?.([200, 80, 200]); flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go'); }
     lastBurst = inBurst;
     if (sec !== lastSecond) {
       lastSecond = sec;
@@ -112,10 +143,10 @@ function renderRunning(root, ctx, w) {
       time.textContent = fmt(p.remainingMs);
       time.classList.toggle('burst', inBurst && !tm.pausedAt);
       roundTxt.textContent = `Round ${p.round} of ${tm.rounds}`;
-      ringBox.replaceChildren(ring(size, 12, frac, inBurst ? '#fbbf24' : p.kind === 'work' ? '#ff5d73' : '#22d3ee'));
+      ringBox.replaceChildren(ring(size, 12, frac, inBurst ? '#eb2330' : p.kind === 'work' ? '#f2f0ea' : '#7a7a80'));
       ringBox.firstChild.style.width = '100%'; ringBox.firstChild.style.height = '100%';
       segs.replaceChildren(...Array.from({ length: tm.rounds }, (_, i) => h('span', { class: i + 1 < p.round || (i + 1 === p.round && p.kind === 'rest') ? 'on' : i + 1 === p.round ? 'cur' : '' })));
-      burst.textContent = p.kind === 'work' ? (inBurst ? 'Everything you have' : `Final push in ${fmt(p.burstInMs)}`) : 'Breathe. Shake it out.';
+      burst.textContent = p.kind === 'work' ? (inBurst ? 'Everything you have' : (cfg.push ? `Final push in ${fmt(p.burstInMs)}` : 'Work')) : 'Breathe. Shake it out.';
       pauseBtn.textContent = tm.pausedAt ? 'Resume' : 'Pause';
     }
     raf = requestAnimationFrame(frame);
@@ -126,7 +157,7 @@ function renderRunning(root, ctx, w) {
   const onVis = () => { if (document.visibilityState === 'visible') { lock(); lastSecond = -1; } };
   lock();
   document.addEventListener('visibilitychange', onVis);
-  return () => { cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', onVis); wake?.release?.(); };
+  return () => { document.body.classList.remove('pushmode'); cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', onVis); wake?.release?.(); };
 }
 
 function renderDone(root, ctx, w) {
@@ -140,7 +171,7 @@ function renderDone(root, ctx, w) {
 
 function endEarly(ctx, w) {
   const tm = ctx.state.workouts.find((x) => x.id === w.id).timer;
-  const plan = planFor(ctx, tm.rounds);
+  const plan = planFor(ctx, tm);
   const p = phaseAt(plan, elapsedOf(tm, Date.now()));
   const completed = p.done ? tm.rounds : p.kind === 'rest' ? p.round : p.round - 1;
   ctx.update((s) => { const ww = s.workouts.find((x) => x.id === w.id); ww.bagDone = true; ww.bagRounds = completed; });

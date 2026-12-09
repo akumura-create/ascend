@@ -1,4 +1,4 @@
-// Draws the app icon (violet-to-cyan gradient, glowing "A" that rises like an arrow) and writes PNGs. No dependencies.
+// Draws the app icon (dark tactile key, engraved "A", red dot) and writes PNGs. No dependencies.
 import { deflateSync } from 'node:zlib';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -12,9 +12,9 @@ const chunk = (type, data) => {
   return Buffer.concat([len, td, c]);
 };
 
-// Unit-square geometry: the "A" legs, a chevron crossbar and a small rising spark.
-const SEGS = [[0.2, 0.8, 0.5, 0.2], [0.8, 0.8, 0.5, 0.2], [0.34, 0.62, 0.5, 0.48], [0.66, 0.62, 0.5, 0.48]];
-const W = 0.082;
+// Unit-square geometry: a raised charcoal key on near-black, an engraved ivory "A" without a crossbar, one red dot.
+const SEGS = [[0.355, 0.64, 0.5, 0.35], [0.645, 0.64, 0.5, 0.35]];
+const W = 0.026;
 const dist = (px, py, [x1, y1, x2, y2]) => {
   const dx = x2 - x1, dy = y2 - y1;
   const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / (dx * dx + dy * dy)));
@@ -22,22 +22,32 @@ const dist = (px, py, [x1, y1, x2, y2]) => {
 };
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const edge = (d) => clamp01(0.5 - d / 0.004);
+const R = 0.34;
 
 function shade(u, v) {
-  // background: deep indigo -> violet -> cyan corner, with a soft glow behind the A
-  let c = mix([14, 9, 38], [76, 29, 149], clamp01((u + v) * 0.62));
-  c = mix(c, [14, 165, 233], clamp01((u - 0.45) * (v - 0.35) * 2.6));
-  const g = Math.exp(-Math.hypot(u - 0.5, v - 0.52) * 4.2);
-  c = mix(c, [167, 139, 250], g * 0.5);
-  let d = Infinity;
-  for (const s of SEGS) d = Math.min(d, dist(u, v, s));
-  const spark = Math.hypot(u - 0.5, v - 0.2) - 0.0;
-  d = Math.min(d, spark + W * 0.2);
-  const glow = Math.exp(-Math.max(0, d - W) * 22) * 0.55;
-  c = mix(c, [125, 211, 252], glow);
-  const edge = clamp01((W - d) / 0.012 + 0.5);              // antialiased stroke
-  const letter = mix([255, 255, 255], [190, 230, 255], clamp01(v * 1.1 - 0.15));
-  return mix(c, letter, edge);
+  let c = mix([16, 16, 18], [8, 8, 9], clamp01(v));
+  // soft shadow under the key and a faint lift above it
+  c = mix(c, [0, 0, 0], 0.75 * Math.exp(-Math.pow(Math.max(0, Math.hypot(u - 0.515, v - 0.54) - R) / 0.07, 2)));
+  c = mix(c, [46, 46, 50], 0.35 * Math.exp(-Math.pow(Math.max(0, Math.hypot(u - 0.485, v - 0.46) - R) / 0.045, 2)));
+  const d = Math.hypot(u - 0.5, v - 0.5) - R;
+  const light = clamp01(0.5 - ((u - 0.5) + (v - 0.5)) * 0.9);
+  let key = mix([20, 20, 22], [44, 44, 48], light);
+  // bevelled rim: lit top-left, dark bottom-right
+  const rim = clamp01(1 + d / 0.016);
+  key = mix(key, mix([6, 6, 7], [98, 98, 104], light), rim * rim);
+  c = mix(c, key, edge(d));
+  let l = Infinity;
+  for (const s of SEGS) l = Math.min(l, dist(u, v, s));
+  // engraved letter: shadow offset up, highlight offset down
+  let above = Infinity, below = Infinity;
+  for (const s of SEGS) { above = Math.min(above, dist(u, v + 0.011, s)); below = Math.min(below, dist(u, v - 0.009, s)); }
+  c = mix(c, [4, 4, 5], 0.85 * edge(above - W));
+  c = mix(c, [112, 112, 118], 0.55 * edge(below - W));
+  c = mix(c, [236, 234, 228], edge(l - W));
+  const dot = Math.hypot(u - 0.5, v - 0.625) - 0.027;
+  c = mix(c, [235, 35, 48], Math.exp(-Math.max(0, dot) / 0.025) * 0.35);
+  return mix(c, [235, 35, 48], edge(dot));
 }
 
 function png(size) {

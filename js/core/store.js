@@ -22,6 +22,13 @@ export function defaultState() {
     readingGoalMin: 20,
     readingTimer: null,
     system: { enabled: true, perDay: 2, log: [], lastAt: 0 },
+    missions: [],
+    questLog: [],
+    flashcards: [],
+    readSessions: [],
+    reflections: [],
+    focusSessions: [],
+    prefs: {},
     chat: { messages: [], facts: [] },
     weights: [],
     favorites: [],
@@ -39,7 +46,7 @@ export function defaultState() {
 const store = () => globalThis.localStorage;
 
 // Saved data from before the default work hours gets them once; deleting them afterwards sticks.
-function upgrade(saved) {
+export function upgrade(saved) {
   const s = { ...defaultState(), ...saved };
   if (!saved.workSeeded) {
     const own = saved.blocks || [];
@@ -76,12 +83,12 @@ export function importBackup(text) {
   const s = data.state;
   const ok = s.version === 1 && isObj(s.days) && Object.values(s.days).every(isObj)
     && ['workouts', 'todos'].every((k) => Array.isArray(s[k]) && s[k].every(isObj))
-    && ['weights', 'favorites', 'penaltyLog', 'habits', 'customQuests', 'blocks', 'notes', 'books'].every((k) => s[k] === undefined || (Array.isArray(s[k]) && s[k].every(isObj)))
+    && ['weights', 'favorites', 'penaltyLog', 'habits', 'customQuests', 'blocks', 'notes', 'books', 'missions', 'questLog', 'flashcards', 'readSessions', 'reflections', 'focusSessions'].every((k) => s[k] === undefined || (Array.isArray(s[k]) && s[k].every(isObj)))
     && (s.shadowsDefeated === undefined || (Array.isArray(s.shadowsDefeated) && s.shadowsDefeated.every((x) => typeof x === 'string')))
     && (s.goals === undefined || (Array.isArray(s.goals) && s.goals.every((g) => isObj(g) && Array.isArray(g.steps) && g.steps.every(isObj))))
     && (s.system === undefined || (isObj(s.system) && Array.isArray(s.system.log)))
     && (s.chat === undefined || (isObj(s.chat) && Array.isArray(s.chat.messages) && Array.isArray(s.chat.facts)))
-    && [s.profile, s.penalty, s.questEdits].every((v) => v == null || isObj(v))
+    && [s.profile, s.penalty, s.questEdits, s.prefs].every((v) => v == null || isObj(v))
     && ['streak', 'bestStreak'].every((k) => s[k] === undefined || Number.isFinite(s[k]));
   if (!ok) throw new Error('That backup looks damaged, so nothing was changed.');
   return upgrade(s);

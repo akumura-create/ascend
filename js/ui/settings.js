@@ -5,6 +5,10 @@ import { importBackup } from '../core/store.js';
 import { RANKS } from '../core/xp.js';
 import { quoteByTag } from '../core/quotes.js';
 import { backupNow } from './backup.js';
+import { systemSettings } from './system.js';
+import { settingsSheet } from './yukino.js';
+import { assistantName } from './forms.js';
+import { systemCfg } from '../core/system.js';
 
 export function render(root, ctx) {
   const { state } = ctx;
@@ -17,15 +21,17 @@ export function render(root, ctx) {
     ctx.moment('banner', 'Saved', 'Your targets are updated', { icon: '✓' });
   }, 'Save')));
 
-  const sys = state.system;
-  root.append(h('div', { class: 'sechead' }, h('h3', {}, 'System alerts')));
+  const sys = systemCfg(state);
+  const line = (label, value, onClick) => h('button', { class: 'item tap', onClick }, h('span', {}, label), h('span', { class: 'v' }, value));
+  root.append(h('div', { class: 'sechead' }, h('h3', {}, 'Assistant and companion')));
   root.append(h('div', { class: 'group' },
-    h('button', { class: 'item tap', onClick: () => ctx.update((s) => { s.system.enabled = !s.system.enabled; }) }, h('span', {}, 'Random quest alerts'), h('span', { class: 'v' }, sys.enabled ? 'On' : 'Off')),
-    h('button', { class: 'item tap', onClick: () => ctx.update((s) => { s.system.perDay = (s.system.perDay % 4) + 1; }) }, h('span', {}, 'Quests per day'), h('span', { class: 'v' }, sys.perDay)),
+    line('Assistant name, AI key, memory', assistantName(state), () => settingsSheet(ctx)),
+    line('Warrior companion', state.prefs.sprite === false ? 'Off (plain button)' : 'On', () => ctx.update((x) => { x.prefs = { ...x.prefs, sprite: x.prefs.sprite === false }; })),
+    line('System quests', sys.enabled ? `${sys.perDay} a day · quiet ${sys.quietStart}–${sys.quietEnd}` : 'Off', () => systemSettings(ctx)),
     globalThis.Notification && Notification.permission !== 'granted'
-      ? h('button', { class: 'item tap', onClick: () => Notification.requestPermission().then(() => ctx.render()) }, h('span', {}, 'Allow notifications'), h('span', { class: 'v' }, 'While app is in background'))
+      ? line('Allow notifications', 'For reminders and quests', () => Notification.requestPermission().then(() => ctx.render()))
       : null));
-  root.append(h('div', { class: 'small', style: { padding: '0 4px' } }, 'Alerts appear between 9 am and 9 pm while the app is open. Without a server, nothing can reach you once the app is fully closed.'));
+  root.append(h('div', { class: 'small', style: { padding: '0 4px' } }, 'Reminders and quest alerts only work while the app is open or recently in the background. Without a server, nothing can reach you once it is fully closed.'));
 
   root.append(h('div', { class: 'sechead' }, h('h3', {}, 'Backup'), h('span', { class: 'sub' }, state.lastBackup ? `Last: ${state.lastBackup}` : 'Never backed up')));
   const file = h('input', { type: 'file', accept: 'application/json,.json', class: 'hidden' });
