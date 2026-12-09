@@ -43,13 +43,19 @@ export function exportBackup(state) {
   return JSON.stringify({ app: 'ascend', exportedAt: new Date().toISOString(), state }, null, 2);
 }
 
+const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
 export function importBackup(text) {
   let data;
   try { data = JSON.parse(text); } catch { throw new Error('That file is not a valid backup.'); }
   if (!data || data.app !== 'ascend' || !data.state) throw new Error('That file is not an ASCEND backup.');
   const s = data.state;
-  const ok = s.version === 1 && s.days && typeof s.days === 'object' && !Array.isArray(s.days)
-    && Array.isArray(s.workouts) && Array.isArray(s.todos);
+  const ok = s.version === 1 && isObj(s.days) && Object.values(s.days).every(isObj)
+    && ['workouts', 'todos'].every((k) => Array.isArray(s[k]) && s[k].every(isObj))
+    && ['weights', 'favorites', 'penaltyLog'].every((k) => s[k] === undefined || (Array.isArray(s[k]) && s[k].every(isObj)))
+    && (s.shadowsDefeated === undefined || (Array.isArray(s.shadowsDefeated) && s.shadowsDefeated.every((x) => typeof x === 'string')))
+    && [s.profile, s.penalty].every((v) => v == null || isObj(v))
+    && ['streak', 'bestStreak'].every((k) => s[k] === undefined || Number.isFinite(s[k]));
   if (!ok) throw new Error('That backup looks damaged, so nothing was changed.');
   return { ...defaultState(), ...s };
 }

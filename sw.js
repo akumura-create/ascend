@@ -1,5 +1,5 @@
 // Offline support: pre-cache the whole app, serve cache-first. Bump VERSION on every deploy.
-const VERSION = 'ascend-v1';
+const VERSION = 'ascend-v2';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/main.js',
@@ -12,7 +12,7 @@ const FILES = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)));
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' }))) /* skip the HTTP cache so a deploy is never half old */));
 });
 
 self.addEventListener('activate', (e) => {

@@ -1,0 +1,41 @@
+# ASCEND
+
+Reon's personal level-up training app: a home-screen web app for iPhone. Your data stays on your phone.
+
+## Put it on your iPhone (one time)
+
+1. On your PC, create a free account at github.com (if you don't have one).
+2. Create a new **public** repository named `ascend` (leave it empty: no README).
+3. Push this folder to it (Claude does this with you):
+   ```
+   git remote add origin https://github.com/<your-username>/ascend.git
+   git push -u origin main
+   ```
+4. On GitHub: **Settings → Pages → Build and deployment → Deploy from a branch → `main` / `(root)` → Save**. Wait about a minute.
+5. On your iPhone, open **Safari** (it must be Safari) and go to `https://<your-username>.github.io/ascend/`.
+6. Tap **Share** (the square with an arrow) → **Add to Home Screen** → **Add**.
+7. Open **ASCEND** from your home screen and do the 5-field setup.
+
+## Updating the app
+
+After a change is pushed to GitHub, open the app on your phone. An **"Update ready"** banner appears: tap **Reload**. If it doesn't appear, close the app fully and open it again.
+
+## Your data
+
+- Everything is stored on the phone, in the app's own storage.
+- On Sundays the report has a **Back up now** button. It saves a backup file to Files or iCloud Drive. You can also export or import in **Progress → ⚙ Settings**.
+- If you delete the home-screen app, your data goes with it, so keep a backup.
+
+## Things a web app can't do on iPhone
+
+- **No reminder notifications.** Use iPhone Reminders or alarms for "train at 6" or "drink water".
+- **Steps are typed in.** Check the Health app in the evening and tap Steps.
+- **Sound** needs the ringer switch on. The bag timer keeps the screen awake while it runs.
+
+## For development
+
+- `npm test` runs the logic tests (Node 20+).
+- `node scripts/serve.mjs` serves the app at http://localhost:5173.
+- Test URL options: `?today=YYYY-MM-DD` pretends it's another day, and `?fast=1` makes the bag timer 30× faster.
+- `node scripts/make-icons.mjs` regenerates the icons.
+- Bump `VERSION` in `sw.js` on every deploy so phones fetch the new files.

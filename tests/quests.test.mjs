@@ -85,3 +85,27 @@ test('displayStreak counts today once complete', () => {
   assert.equal(displayStreak(s, TUE), 5);
   assert.equal(displayStreak(s, WED), 4);
 });
+
+test('changing the profile later does not change a judged day', () => {
+  const s = rollover(state({ ...completeOn(MON), lastRollover: '2026-12-06' }), TUE);
+  assert.equal(dayComplete(MON, s), true);
+  const heavier = { ...s, profile: { ...profile, weightLb: 260, waterMl: 4000 } };
+  assert.equal(dayComplete(MON, heavier), true);
+  assert.equal(questsFor(MON, heavier).find((q) => q.id === 'protein').target, 176);
+  assert.equal(questsFor(TUE, heavier).find((q) => q.id === 'protein').target, 208);
+});
+
+test('an unfinished workout with sets from an earlier day is finished at rollover', () => {
+  const w = { id: 'x', key: MON, sessionId: 'upperA', finished: false, sets: [{ exId: 'bench', weight: 100, reps: 8 }] };
+  const s = rollover(state({ days: { [MON]: fullDay }, workouts: [w], lastRollover: '2026-12-06' }), TUE);
+  assert.equal(s.workouts[0].finished, true);
+  assert.equal(s.streak, 1);
+  assert.equal(s.penalty, null);
+});
+
+test('an empty unfinished workout from an earlier day is removed; today\'s stays', () => {
+  const old = { id: 'a', key: MON, sessionId: 'upperA', finished: false, sets: [] };
+  const now = { id: 'b', key: TUE, sessionId: 'lowerA', finished: false, sets: [] };
+  const s = rollover(state({ workouts: [old, now], lastRollover: '2026-12-06' }), TUE);
+  assert.deepEqual(s.workouts.map((w) => w.id), ['b']);
+});

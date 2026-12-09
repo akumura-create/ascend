@@ -4,7 +4,7 @@ let ctx = null;
 export function unlock() {
   try {
     ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
-    if (ctx.state === 'suspended') ctx.resume();
+    if (ctx.state !== 'running') ctx.resume().catch(() => {}); // iOS also uses 'interrupted' after calls and locks
   } catch { /* no audio available */ }
 }
 

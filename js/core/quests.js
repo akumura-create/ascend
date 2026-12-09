@@ -21,8 +21,9 @@ export function questsFor(key, state) {
   const d = state.days[key] || {};
   const wd = weekdayIndex(key);
   const sunday = wd === 6, weekend = wd >= 5;
-  const water = p.waterMl || DEFAULT_PROFILE.waterMl;
-  const protein = proteinTarget(p);
+  // A judged day keeps the targets it was judged with, so profile edits never rewrite the past.
+  const water = d.targets?.waterMl || p.waterMl || DEFAULT_PROFILE.waterMl;
+  const protein = d.targets?.proteinG || proteinTarget(p);
   return [
     { id: 'train', label: sunday ? 'Rest day' : 'Train', target: 1, unit: '', value: trainedOn(key, state) ? 1 : 0, done: sunday || trainedOn(key, state), auto: sunday },
     { id: 'steps', label: 'Steps', target: STEP_GOAL, unit: '', value: d.steps || 0, done: (d.steps || 0) >= STEP_GOAL, auto: false },
@@ -49,8 +50,13 @@ export function rollover(state, todayKey) {
 
   let { streak, bestStreak, penalty } = state;
   const penaltyLog = [...state.penaltyLog];
+  state = { ...state, workouts: closeStaleWorkouts(state.workouts, todayKey), days: { ...state.days } };
 
   for (let d = addDays(state.lastRollover, 1); d < todayKey; d = addDays(d, 1)) {
+    if (state.days[d] && !state.days[d].targets) {
+      const t = questsFor(d, state);
+      state.days[d] = { ...state.days[d], targets: { waterMl: t.find((x) => x.id === 'water').target, proteinG: t.find((x) => x.id === 'protein').target } };
+    }
     let wasSkippedPenaltyDay = false;
     if (penalty && penalty.day === d) {
       if (penalty.done) penaltyLog.push({ day: d, text: penalty.text });
@@ -67,6 +73,13 @@ export function rollover(state, todayKey) {
     }
   }
   return { ...state, streak, bestStreak, penalty, penaltyLog, lastRollover: yesterday };
+}
+
+// A workout left open on an earlier day: keep it as finished if any work was logged, else drop it.
+function closeStaleWorkouts(workouts, todayKey) {
+  return workouts
+    .filter((w) => w.finished || w.key >= todayKey || w.sets?.length > 0 || w.bagRounds > 0)
+    .map((w) => (w.finished || w.key >= todayKey ? w : { ...w, finished: true, autoFinished: true }));
 }
 
 export function displayStreak(state, todayKey) {

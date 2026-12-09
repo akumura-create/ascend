@@ -1,5 +1,5 @@
 // App shell: state, routing, tab bar, day rollover and the opening greeting.
-import { load, save } from './core/store.js';
+import { load, save, importBackup } from './core/store.js';
 import { rollover } from './core/quests.js';
 import { dayKey } from './core/dates.js';
 import { totalXp, levelFromXp } from './core/xp.js';
@@ -15,6 +15,7 @@ import * as bag from './ui/bag.js';
 import * as todo from './ui/todo.js';
 import * as progress from './ui/progress.js';
 import * as settings from './ui/settings.js';
+import { backupNow } from './ui/backup.js';
 
 const SCREENS = { today, train, bag, todo, progress, settings };
 const TABS = [['today', 'home', 'Today'], ['train', 'train', 'Train'], ['todo', 'todo', 'To-Do'], ['progress', 'progress', 'Progress']];
@@ -35,13 +36,14 @@ const ctx = {
   get params() { return params; },
   fast: query.has('fast'),
   update(fn, { render: doRender = true } = {}) {
-    const before = levelFromXp(totalXp(state)).level;
+    const level = () => { try { return levelFromXp(totalXp(state)).level; } catch { return 0; } };
+    const before = level();
     const draft = structuredClone(state);
     state = fn(draft) || draft;
     save(state);
-    const after = levelFromXp(totalXp(state)).level;
+    const after = level();
     if (doRender) render();
-    if (after > before) moments.levelUp(after);
+    if (after > before && before > 0) moments.levelUp(after);
   },
   go(tab, p = {}) {
     params = p;
@@ -69,6 +71,29 @@ function render() {
   cleanup = null;
   const root = document.getElementById('app');
   root.replaceChildren();
+  try { renderScreen(root); } catch (e) { safeMode(root, e); }
+}
+
+// If saved data ever breaks a screen, never show a blank app: offer export and import instead.
+function safeMode(root, err) {
+  console.error(err);
+  root.replaceChildren();
+  document.getElementById('tabs').classList.add('hidden');
+  const file = h('input', { type: 'file', accept: 'application/json,.json', class: 'hidden' });
+  file.addEventListener('change', async () => {
+    const f = file.files?.[0];
+    if (!f) return;
+    try { state = importBackup(await f.text()); save(state); location.reload(); } catch (e) { alert(e.message); }
+  });
+  root.append(h('div', { class: 'eyebrow red' }, 'Safe mode'), h('div', { class: 'title' }, 'Something broke'),
+    h('div', { class: 'sub' }, 'Your data is still saved on this phone. Export it to keep a copy, or import a good backup.'),
+    h('div', { class: 'small' }, String(err?.message || err)),
+    h('button', { class: 'btn primary block', onClick: () => backupNow(ctx) }, 'Export my data'),
+    h('button', { class: 'btn block', onClick: () => file.click() }, 'Import a backup'),
+    h('button', { class: 'btn block', onClick: () => location.reload() }, 'Try again'), file);
+}
+
+function renderScreen(root) {
   renderedDay = todayKey();
   if (!state.profile) {
     document.getElementById('tabs').classList.add('hidden');
@@ -83,7 +108,8 @@ function render() {
 }
 
 function roll() {
-  const next = rollover(state, todayKey());
+  let next;
+  try { next = rollover(state, todayKey()); } catch (e) { console.error(e); return false; }
   if (next !== state) { state = next; save(state); return true; }
   return false;
 }
@@ -102,9 +128,12 @@ export async function greet(force = false) {
 ctx.greet = greet;
 
 window.addEventListener('hashchange', () => { params = params || {}; render(); });
-document.addEventListener('pointerdown', sound.unlock);
+for (const ev of ['pointerdown', 'touchend', 'click']) document.addEventListener(ev, sound.unlock, { passive: true });
+let swReg = null;
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
+  sound.unlock();
+  swReg?.update().catch(() => {});
   const changed = roll();
   if (changed || renderedDay !== todayKey()) render();
 });
@@ -115,6 +144,7 @@ greet();
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('sw.js').then((reg) => {
+    swReg = reg;
     const offer = (w) => moments.banner('Update ready', 'Tap reload to get the new version', { icon: '↻', ms: 12000, action: { label: 'Reload', fn: () => w.postMessage('skipWaiting') } });
     if (reg.waiting && navigator.serviceWorker.controller) offer(reg.waiting);
     reg.addEventListener('updatefound', () => {

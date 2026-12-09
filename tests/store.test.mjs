@@ -50,3 +50,13 @@ test('import rejects bad files with a readable error', () => {
   assert.throws(() => importBackup('{"app":"other"}'), /not an ASCEND backup/i);
   assert.throws(() => importBackup(JSON.stringify({ app: 'ascend', state: { version: 1, days: [], workouts: [], todos: [] } })), /damaged/i);
 });
+
+test('import rejects backups with damaged fields and leaves nothing half-applied', () => {
+  const good = JSON.parse(exportBackup(defaultState()));
+  const bad = (patch) => JSON.stringify({ ...good, state: { ...good.state, ...patch } });
+  for (const patch of [{ penaltyLog: null }, { workouts: [null] }, { todos: [1] }, { weights: 'x' }, { days: { '2026-12-07': null } },
+    { favorites: null }, { shadowsDefeated: [{}] }, { profile: 5 }, { penalty: 'x' }, { streak: 'a' }]) {
+    assert.throws(() => importBackup(bad(patch)), /damaged/, JSON.stringify(patch));
+  }
+  assert.doesNotThrow(() => importBackup(bad({ profile: { name: 'Reon', weightLb: 200 } })));
+});
