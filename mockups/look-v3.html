@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ASCEND — look v3 (dot-matrix)</title>
+<style>
+  :root {
+    --bg: #000; --card: #0e0e0e; --line: #222; --dim: #7c7c7c; --mute: #3a3a3a;
+    --fg: #f2f2f2; --red: #e8202a;
+    --mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+    --sans: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #141414; color: var(--fg); font-family: var(--sans); padding: 32px 20px 60px; }
+  h1.page { font: 500 12px var(--mono); letter-spacing: .2em; color: var(--dim); text-align: center; margin-bottom: 26px; text-transform: uppercase; }
+  .row { display: flex; gap: 28px; justify-content: center; flex-wrap: wrap; }
+  .phone { width: 375px; height: 812px; background: var(--bg); border-radius: 44px; border: 1px solid #2a2a2a; overflow: hidden; position: relative; display: flex; flex-direction: column; }
+  .cap { font: 500 11px var(--mono); letter-spacing: .18em; color: var(--dim); text-align: center; margin-top: 12px; text-transform: uppercase; }
+  .scroll { flex: 1; overflow: hidden; padding: 54px 18px 0; display: flex; flex-direction: column; gap: 12px; }
+
+  .scroll > * { flex-shrink: 0; }
+  .lbl { font: 500 10.5px var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--dim); }
+  .lbl .r { color: var(--red); }
+  .mono { font-family: var(--mono); }
+  .top { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 4px; }
+  .rec { width: 7px; height: 7px; border-radius: 50%; background: var(--red); display: inline-block; margin-right: 7px; vertical-align: 1px; }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 16px; position: relative; overflow: hidden; }
+  .card.dots { background-image: radial-gradient(circle, #1d1d1d 1px, transparent 1.3px); background-size: 9px 9px; }
+  .card.white { background: #ececec; color: #0a0a0a; border-color: #ececec; }
+  .card.white .lbl { color: #6b6b6b; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+
+  .quote { font: 400 15px/1.4 var(--sans); }
+  .quote .by { display: block; margin-top: 8px; }
+
+  .stat { text-align: center; padding: 12px 4px; }
+  .stat .k { font-size: 15px; color: var(--dim); margin-bottom: 6px; }
+
+  .list { display: flex; flex-direction: column; }
+  .q { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px dashed #262626; }
+  .q:first-child { border-top: 0; padding-top: 2px; }
+  .dot { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid #4a4a4a; flex: none; }
+  .dot.on { background: var(--fg); border-color: var(--fg); }
+  .dot.r { border-color: var(--red); }
+  .q .t { flex: 1; font-size: 15px; }
+  .q.done .t { color: var(--dim); }
+  .q .v { font: 12px var(--mono); color: var(--dim); letter-spacing: .04em; }
+  .chip { font: 500 11px var(--mono); letter-spacing: .08em; border: 1px solid #3a3a3a; border-radius: 99px; padding: 5px 9px; color: var(--fg); }
+  .bar { display: flex; gap: 3px; margin-top: 8px; }
+  .bar i { width: 5px; height: 5px; border-radius: 50%; background: #2c2c2c; }
+  .bar i.on { background: var(--fg); }
+  .bar i.red { background: var(--red); }
+
+  .tabs { height: 84px; border-top: 1px solid #1c1c1c; display: flex; justify-content: space-around; padding-top: 12px; background: #000; }
+  .tab { font: 500 10px var(--mono); letter-spacing: .16em; color: #5d5d5d; text-transform: uppercase; display: flex; flex-direction: column; align-items: center; gap: 7px; }
+  .tab::after { content: ''; width: 4px; height: 4px; border-radius: 50%; background: transparent; }
+  .tab.on { color: var(--fg); }
+  .tab.on::after { background: var(--red); }
+
+  .btn { font: 600 13px var(--mono); letter-spacing: .14em; text-transform: uppercase; border-radius: 99px; padding: 15px; text-align: center; border: 1px solid #3a3a3a; }
+  .btn.w { background: var(--fg); color: #000; border-color: var(--fg); }
+  .set { display: grid; grid-template-columns: 26px 1fr 1fr 22px; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px dashed #262626; font: 14px var(--mono); }
+  .set:first-child { border-top: 0; }
+  .set .n { color: var(--dim); }
+  .set .in { border: 1px solid #333; border-radius: 10px; padding: 7px 10px; }
+  .set.done { color: var(--dim); }
+
+  .warrior { position: relative; height: 330px; display: grid; place-items: center; }
+  .warrior img { width: 320px; height: 320px; object-fit: cover; filter: grayscale(1) contrast(1.35) brightness(1.15);
+    -webkit-mask-image: radial-gradient(circle, #000 1.25px, transparent 1.55px); -webkit-mask-size: 4px 4px;
+    mask-image: radial-gradient(circle, #000 1.25px, transparent 1.55px); mask-size: 4px 4px; }
+  .aura { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+  .need .q .v { color: var(--fg); }
+  .vs { display: grid; grid-template-columns: 1fr auto auto auto; gap: 6px 12px; align-items: center; font-size: 14px; }
+  .vs .m { font: 13px var(--mono); }
+  .vs .tech { display: block; font: 10px var(--mono); letter-spacing: .14em; color: var(--red); text-transform: uppercase; margin-top: 3px; }
+  .note { max-width: 860px; margin: 34px auto 0; font: 13px/1.6 var(--mono); color: var(--dim); }
+  .note b { color: var(--fg); font-weight: 500; }
+</style>
+</head>
+<body>
+<h1 class="page">ASCEND · look v3 · dot-matrix</h1>
+<div class="row">
+
+  <!-- TODAY -->
+  <div>
+  <div class="phone">
+    <div class="scroll">
+      <div class="top">
+        <div><div class="lbl">Wed · 16 Dec</div><div data-dm="TODAY" data-s="4" style="margin-top:8px"></div></div>
+        <div class="lbl"><span class="rec"></span>Ep 08</div>
+      </div>
+
+      <div class="grid2">
+        <div class="card white" style="display:grid;place-items:center;padding:14px">
+          <div style="position:relative;width:132px;height:132px;display:grid;place-items:center">
+            <div data-ring="0.7" data-size="132" data-n="40" data-dark="1" style="position:absolute;inset:0"></div>
+            <div style="text-align:center"><div class="lbl" style="margin-bottom:6px">Level</div><div data-dm="3" data-s="7" data-c="#0a0a0a"></div></div>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:12px">
+          <div class="card" style="flex:1"><div class="lbl">Rank</div><div data-dm="E" data-s="5" style="margin-top:10px"></div></div>
+          <div class="card" style="flex:1"><div class="lbl"><span class="r">●</span> Streak</div><div style="display:flex;align-items:baseline;gap:6px;margin-top:10px"><div data-dm="8" data-s="5"></div><span class="lbl">days</span></div></div>
+        </div>
+      </div>
+
+      <div class="card dots">
+        <div class="quote">“If a man knows not which port he sails to, no wind is favourable.”<span class="by lbl">— Seneca</span></div>
+      </div>
+
+      <div class="grid4">
+        <div class="card stat"><div class="k">力</div><div data-dm="2" data-s="3.2"></div><div class="lbl" style="margin-top:6px">Str</div></div>
+        <div class="card stat"><div class="k">忍</div><div data-dm="1" data-s="3.2"></div><div class="lbl" style="margin-top:6px">End</div></div>
+        <div class="card stat"><div class="k">気</div><div data-dm="1" data-s="3.2"></div><div class="lbl" style="margin-top:6px">Vit</div></div>
+        <div class="card stat"><div class="k">律</div><div data-dm="1" data-s="3.2"></div><div class="lbl" style="margin-top:6px">Dis</div></div>
+      </div>
+
+      <div class="card">
+        <div class="top" style="margin-bottom:8px"><span class="lbl">Quests</span><span class="lbl">2 / 6</span></div>
+        <div class="list">
+          <div class="q done"><div class="dot on"></div><span class="t">Train</span><span class="v">LOWER A ✓</span></div>
+          <div class="q"><div class="dot"></div><div style="flex:1"><span class="t">Steps</span><div class="bar" data-bar="0.62"></div></div><span class="v">4,980</span></div>
+          <div class="q"><div class="dot"></div><span class="t">Water</span><span class="chip">+250</span><span class="chip">+500</span></div>
+          <div class="q done"><div class="dot on"></div><span class="t">Protein</span><span class="v">180 / 176 G</span></div>
+          <div class="q"><div class="dot"></div><span class="t">In bed by 23:00</span><span class="v">TAP</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="tabs"><div class="tab on">Today</div><div class="tab">Train</div><div class="tab">To-do</div><div class="tab">Progress</div></div>
+  </div>
+  <div class="cap">Today</div>
+  </div>
+
+  <!-- TRAIN -->
+  <div>
+  <div class="phone">
+    <div class="scroll">
+      <div class="top">
+        <div><div class="lbl">Lower A · 1 of 5</div><div data-dm="SQUAT" data-s="4" style="margin-top:8px"></div></div>
+        <div class="lbl"><span class="rec"></span>Live</div>
+      </div>
+      <div class="lbl"><span class="r">Earthbreaker</span> · 4 × 5 · last 185 × 5</div>
+
+      <div class="card">
+        <div class="lbl" style="margin-bottom:6px">All reps clean — +10 lb</div>
+        <div class="set done"><span class="n">01</span><span>195 LB</span><span>5 REPS</span><div class="dot on" style="width:16px;height:16px"></div></div>
+        <div class="set done"><span class="n">02</span><span>195 LB</span><span>5 REPS</span><div class="dot on" style="width:16px;height:16px"></div></div>
+        <div class="set"><span class="n">03</span><span class="in">195</span><span class="in">5</span><div class="dot" style="width:16px;height:16px"></div></div>
+        <div class="set"><span class="n">04</span><span class="in">195</span><span class="in">5</span><div class="dot" style="width:16px;height:16px"></div></div>
+        <div class="lbl" style="margin-top:10px">Plates / side: 45 · 25 · 5</div>
+      </div>
+
+      <div class="card dots" style="display:grid;place-items:center;padding:14px 16px">
+        <div style="position:relative;width:180px;height:180px;display:grid;place-items:center">
+          <div data-ring="0.62" data-size="180" data-n="52" style="position:absolute;inset:0"></div>
+          <div style="text-align:center">
+            <div class="lbl" style="margin-bottom:10px">Rest</div>
+            <div data-dm="1:33" data-s="5"></div>
+            <div class="lbl" style="margin-top:10px">of 2:30</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div class="btn">Skip rest</div>
+        <div class="btn w">Next →</div>
+      </div>
+    </div>
+    <div class="tabs"><div class="tab">Today</div><div class="tab on">Train</div><div class="tab">To-do</div><div class="tab">Progress</div></div>
+  </div>
+  <div class="cap">Train · rest timer</div>
+  </div>
+
+  <!-- PROGRESS -->
+  <div>
+  <div class="phone">
+    <div class="scroll">
+      <div class="top">
+        <div><div class="lbl">Level 3 · 8-day streak</div><div data-dm="PROGRESS" data-s="3.4" style="margin-top:8px"></div></div>
+        <div class="lbl">⚙</div>
+      </div>
+
+      <div class="warrior">
+        <div class="aura"><div data-ring="1" data-size="300" data-n="72" data-red="1"></div></div>
+        <img src="../assets/warrior/rank-e.jpg" alt="Rank E warrior">
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:flex-end">
+        <div><div class="lbl">Rank</div><div data-dm="E" data-s="7" style="margin-top:8px"></div></div>
+        <div class="lbl" style="text-align:right"><span class="r">●</span> Red aura<br>next: Rank D</div>
+      </div>
+
+      <div class="card need">
+        <div class="top" style="margin-bottom:6px"><span class="lbl">To Rank D</span><span class="lbl">3 / 12</span></div>
+        <div class="bar" data-bar="0.25" data-n="44"></div>
+      </div>
+
+      <div class="card">
+        <div class="top" style="margin-bottom:10px"><span class="lbl">You vs. Shadow</span><span class="lbl">4 wks ago</span></div>
+        <div class="vs">
+          <span>Back squat<span class="tech">Earthbreaker</span></span><span class="m">195</span><span class="lbl">vs</span><span class="m" style="color:var(--dim)">—</span>
+        </div>
+      </div>
+    </div>
+    <div class="tabs"><div class="tab">Today</div><div class="tab">Train</div><div class="tab">To-do</div><div class="tab on">Progress</div></div>
+  </div>
+  <div class="cap">Progress · warrior</div>
+  </div>
+</div>
+
+<div class="note">
+  <b>What changes from the current look:</b> big numbers and titles are drawn as dot-matrix · labels are small uppercase monospace · rings and progress bars are rows of dots · one white “widget” card per screen · the warrior is rendered through a dot screen in black and white, with a red dot aura · red is only for live/streak/technique · a red dot marks the active tab.
+  All original drawing — no Nothing fonts, logos or glyph art.
+</div>
+
+<script>
+// Original 5×7 dot-matrix font (each row is 5 bits).
+const F = {
+  '0':[14,17,19,21,25,17,14],'1':[4,12,4,4,4,4,14],'2':[14,17,1,2,4,8,31],'3':[31,2,4,2,1,17,14],'4':[2,6,10,18,31,2,2],
+  '5':[31,16,30,1,1,17,14],'6':[6,8,16,30,17,17,14],'7':[31,1,2,4,8,8,8],'8':[14,17,17,14,17,17,14],'9':[14,17,17,15,1,2,12],
+  A:[14,17,17,31,17,17,17],B:[30,17,17,30,17,17,30],C:[14,17,16,16,16,17,14],D:[28,18,17,17,17,18,28],E:[31,16,16,30,16,16,31],
+  F:[31,16,16,30,16,16,16],G:[14,17,16,23,17,17,15],H:[17,17,17,31,17,17,17],I:[14,4,4,4,4,4,14],J:[7,2,2,2,2,18,12],
+  K:[17,18,20,24,20,18,17],L:[16,16,16,16,16,16,31],M:[17,27,21,21,17,17,17],N:[17,17,25,21,19,17,17],O:[14,17,17,17,17,17,14],
+  P:[30,17,17,30,16,16,16],Q:[14,17,17,17,21,18,13],R:[30,17,17,30,20,18,17],S:[15,16,16,14,1,1,30],T:[31,4,4,4,4,4,4],
+  U:[17,17,17,17,17,17,14],V:[17,17,17,17,17,10,4],W:[17,17,17,21,21,21,10],X:[17,17,10,4,10,17,17],Y:[17,17,17,10,4,4,4],
+  Z:[31,1,2,4,8,16,31],':':[0,12,12,0,12,12,0],' ':[0,0,0,0,0,0,0],'-':[0,0,0,31,0,0,0],'+':[0,4,4,31,4,4,0],'/':[1,1,2,4,8,16,16],
+};
+function dotText(text, s, color) {
+  const pitch = s * 1.35, r = s / 2, adv = 6 * pitch;
+  const chars = [...text.toUpperCase()];
+  const w = chars.length * adv - pitch, hgt = 7 * pitch - (pitch - s);
+  let dots = '';
+  chars.forEach((ch, ci) => (F[ch] || F[' ']).forEach((row, y) => {
+    for (let x = 0; x < 5; x++) if (row & (16 >> x)) dots += `<circle cx="${ci * adv + x * pitch + r}" cy="${y * pitch + r}" r="${r}"/>`;
+  }));
+  return `<svg width="${w}" height="${hgt}" viewBox="0 0 ${w} ${hgt}" fill="${color}" style="display:block">${dots}</svg>`;
+}
+document.querySelectorAll('[data-dm]').forEach((el) => {
+  el.innerHTML = dotText(el.dataset.dm, Number(el.dataset.s || 4), el.dataset.c || 'var(--fg)');
+  el.style.display = el.style.display || 'inline-block';
+});
+document.querySelectorAll('[data-ring]').forEach((el) => {
+  const size = Number(el.dataset.size), n = Number(el.dataset.n), frac = Number(el.dataset.ring);
+  const dark = el.dataset.dark, red = el.dataset.red;
+  const R = size / 2 - 6; let c = '';
+  for (let i = 0; i < n; i++) {
+    const a = -Math.PI / 2 + (i / n) * Math.PI * 2;
+    const on = i < Math.round(frac * n);
+    const fill = red ? (i % 3 ? '#e8202a' : '#5a0d11') : on ? (dark ? '#0a0a0a' : '#f2f2f2') : (dark ? '#c4c4c4' : '#2c2c2c');
+    const rr = red ? (i % 2 ? 2.2 : 3.2) : on && i === Math.round(frac * n) - 1 ? 4 : 2.6;
+    c += `<circle cx="${size / 2 + R * Math.cos(a)}" cy="${size / 2 + R * Math.sin(a)}" r="${rr}" fill="${!red && on && i === Math.round(frac * n) - 1 && !dark ? '#e8202a' : fill}"/>`;
+  }
+  el.innerHTML = `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${c}</svg>`;
+});
+document.querySelectorAll('[data-bar]').forEach((el) => {
+  const n = Number(el.dataset.n || 30), on = Math.round(Number(el.dataset.bar) * n);
+  el.innerHTML = Array.from({ length: n }, (_, i) => `<i class="${i < on ? (i === on - 1 ? 'red' : 'on') : ''}"></i>`).join('');
+});
+</script>
+</body>
+</html>
