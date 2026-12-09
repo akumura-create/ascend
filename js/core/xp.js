@@ -3,8 +3,9 @@ import { questsFor, dayComplete, STEP_GOAL } from './quests.js';
 import { isRecord } from './progression.js';
 import { SESSIONS, MAIN_LIFTS } from './program.js';
 import { habitCheckins } from './habits.js';
+import { readingGoalDays } from './reading.js';
 
-export const XP = { quest: 10, set: 5, workout: 50, record: 25, allQuests: 50, todo: 5, habit: 5, penalty: 20, limitBreak: 100, round: 5 };
+export const XP = { quest: 10, set: 5, workout: 50, record: 25, allQuests: 50, system: 15, reading: 10, todo: 5, habit: 5, penalty: 20, limitBreak: 100, round: 5 };
 
 export const RANKS = ['E', 'D', 'C', 'B', 'A', 'S'];
 
@@ -71,7 +72,7 @@ export function totalXp(state) {
   for (const key of dayKeys(state)) {
     const qs = questsFor(key, state);
     xp += qs.filter((q) => q.done && !q.auto).length * XP.quest;
-    if (qs.every((q) => q.done) && qs.some((q) => !q.auto)) xp += XP.allQuests;
+    if (qs.length && qs.every((q) => q.done) && qs.some((q) => !q.auto)) xp += XP.allQuests;
   }
   for (const w of finishedWorkouts(state)) {
     xp += XP.workout + (w.sets || []).length * XP.set + (w.bagRounds || 0) * XP.round;
@@ -80,6 +81,9 @@ export function totalXp(state) {
   }
   xp += state.todos.filter((t) => t.done).length * XP.todo;
   xp += habitCheckins(state) * XP.habit;
+  xp += (state.system?.log || []).filter((x) => x.status === 'done').length * XP.system;
+  xp += readingGoalDays(state) * XP.reading;
+  xp += (state.goals || []).reduce((n, g) => n + g.steps.filter((s) => s.done).length, 0) * XP.todo;
   xp += (state.penaltyLog.length + (state.penalty?.done ? 1 : 0)) * XP.penalty;
   return xp;
 }

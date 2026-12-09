@@ -16,6 +16,14 @@ Reon's personal level-up training app: a home-screen web app for iPhone. Your da
 6. Tap **Share** (the square with an arrow) → **Add to Home Screen** → **Add**.
 7. Open **ASCEND** from your home screen and do the 5-field setup.
 
+## What is inside
+
+- **Today**: quote, level, editable quests, System quest, habits.
+- **Schedule**: your fixed blocks (e.g. work 9 to 5) plus a suggested day around them.
+- **Train**: lifting and bag rounds, with a final-30-seconds push.
+- **Yukino**: advisor that reads your app data. Works offline; optional AI mode with your own Anthropic API key (billed to you).
+- **More**: To-Do, Notes, Library (reading), Goals, Progress, Research, Settings.
+
 ## Updating the app
 
 After a change is pushed to GitHub, open the app on your phone. An **"Update ready"** banner appears: tap **Reload**. If it doesn't appear, close the app fully and open it again.

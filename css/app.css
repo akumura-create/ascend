@@ -277,3 +277,95 @@ input[type="time"], input[type="date"] { color-scheme: dark; }
 /* ----- habits ----- */
 .editbtn { margin-left: auto; width: 36px; height: 30px; border-radius: 10px; color: var(--dim); font-size: 20px; font-weight: 800; letter-spacing: .1em; line-height: 1; }
 .editbtn:active { background: var(--card2); }
+
+/* ----- shared ----- */
+.stack { display: flex; flex-direction: column; gap: 12px; }
+.grow { flex: 1; min-width: 0; }
+.area { resize: vertical; font-size: 16px; line-height: 1.45; }
+select.input { -webkit-appearance: none; appearance: none; }
+select.input option { background: #16122e; color: #fff; }
+.link { color: var(--accent2); text-decoration: underline; word-break: break-word; }
+.pbar { display: block; height: 5px; border-radius: 3px; background: var(--card2); overflow: hidden; }
+.pbar i { display: block; height: 100%; background: var(--grad); }
+button.card, button.item { width: 100%; text-align: left; }
+.sheet .field { min-width: 0; flex: 1; }
+
+/* ----- notes ----- */
+.note { display: flex; flex-direction: column; gap: 6px; }
+.clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line; }
+
+/* ----- schedule ----- */
+.timeline { display: flex; flex-direction: column; gap: 8px; }
+.slot { display: flex; gap: 12px; text-align: left; width: 100%; background: var(--card); border: var(--glass); border-left: 4px solid var(--accent); border-radius: 14px; padding: 11px 12px; }
+.slot.auto { border-left-color: var(--accent2); border-style: dashed; border-left-style: solid; }
+.slot.live { background: var(--accent-soft); box-shadow: 0 0 18px rgba(139, 92, 246, .35); }
+.slot.past { opacity: .45; }
+.slot .when { width: 72px; flex: none; font-size: 14px; font-weight: 700; }
+.slot .when small { display: block; font-size: 11px; color: var(--dim); font-weight: 500; }
+.slot .what b { display: block; font-weight: 600; }
+.slot .meta { font-size: 12px; color: var(--dim); }
+.days { display: flex; gap: 6px; margin-top: 6px; }
+.daybtn { flex: 1; aspect-ratio: 1; border-radius: 50%; background: var(--card2); font-weight: 700; }
+.daybtn.on { background: var(--grad); color: #fff; }
+
+/* ----- more ----- */
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.tile { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; background: var(--card); border: var(--glass); border-radius: 20px; padding: 18px 16px; }
+.tile .glyph { font-size: 28px; color: var(--accent2); line-height: 1; }
+.tile.t-reading .glyph { color: #c9a227; }
+
+/* ----- Yukino ----- */
+.yavatar { flex: none; border-radius: 50%; box-shadow: 0 0 16px rgba(139, 92, 246, .5); }
+.chat { display: flex; flex-direction: column; gap: 10px; min-height: 40vh; justify-content: flex-end; }
+.msg { max-width: 86%; padding: 10px 14px; border-radius: 18px; white-space: pre-wrap; line-height: 1.45; font-size: 15px; -webkit-user-select: text; user-select: text; overflow-wrap: anywhere; }
+.msg.yk { align-self: flex-start; background: var(--card); border: var(--glass); border-bottom-left-radius: 6px; }
+.msg.me { align-self: flex-end; background: var(--grad); color: #fff; border-bottom-right-radius: 6px; }
+.chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+.chips .btn { flex: none; }
+.composer { display: flex; gap: 8px; position: sticky; bottom: calc(var(--safe-bottom) + 70px); padding: 6px 0; background: var(--bg); }
+
+/* ----- System alert ----- */
+.sys { position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(2, 4, 16, .78); animation: fade .2s; }
+.syswin { width: 100%; max-width: 360px; max-height: 92dvh; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; text-align: center; padding: 18px; background: linear-gradient(180deg, rgba(14, 30, 70, .98), rgba(8, 12, 34, .98)); border: 1.5px solid #5ad1ff; border-radius: 6px; box-shadow: 0 0 30px rgba(90, 209, 255, .45), inset 0 0 40px rgba(90, 209, 255, .12); animation: sysopen .4s cubic-bezier(.2, .9, .3, 1.15); }
+@keyframes sysopen { from { transform: scaleY(.05); opacity: 0; } }
+.syshead { display: flex; align-items: center; justify-content: center; gap: 10px; letter-spacing: .3em; font-weight: 800; color: #cdeeff; text-shadow: 0 0 10px #5ad1ff; }
+.syshead .bang { width: 24px; height: 24px; border: 2px solid #5ad1ff; border-radius: 50%; display: grid; place-items: center; letter-spacing: 0; }
+.sprite { width: 130px; height: 130px; margin: 0 auto; object-fit: cover; image-rendering: pixelated; mix-blend-mode: screen; animation: bob 2.6s ease-in-out infinite; -webkit-mask-image: radial-gradient(circle, #000 55%, transparent 72%); mask-image: radial-gradient(circle, #000 55%, transparent 72%); }
+@keyframes bob { 50% { transform: translateY(-5px); } }
+.systext { font-size: 20px; font-weight: 700; line-height: 1.35; }
+.syscard { border-color: rgba(90, 209, 255, .6); box-shadow: 0 0 18px rgba(90, 209, 255, .18); }
+button.systext { text-align: left; font-size: 17px; }
+.sysbtn { border-color: rgba(90, 209, 255, .5); }
+
+/* ----- final 30 seconds ----- */
+.limit { text-align: center; padding: 10px; border-radius: 14px; border: 2px solid #fbbf24; background: rgba(251, 191, 36, .14); animation: surge .6s ease-in-out infinite alternate; }
+.limit b { display: block; font-size: 24px; font-weight: 900; font-style: italic; letter-spacing: -.01em; color: #fde68a; }
+.limit span { font-size: 12px; color: #fbbf24; }
+.bigring.surge { filter: drop-shadow(0 0 18px #fbbf24); }
+@keyframes surge { from { box-shadow: 0 0 6px rgba(251, 191, 36, .3); transform: scale(.99); } to { box-shadow: 0 0 26px rgba(251, 191, 36, .8); transform: scale(1.02); } }
+
+/* ----- the Library (dark academia) ----- */
+body.library { background: radial-gradient(90% 45% at 50% 0%, rgba(201, 162, 39, .16), transparent 70%), #17110c; background-attachment: fixed; }
+.academia { display: flex; flex-direction: column; gap: 14px; color: #eadfc8; font-family: "Iowan Old Style", Palatino, "Palatino Linotype", Baskerville, Georgia, serif; }
+.academia .title { background: none; color: #eadfc8; -webkit-text-fill-color: #eadfc8; font-weight: 600; letter-spacing: .01em; }
+.academia .eyebrow, .academia .shelf { color: #c9a227; letter-spacing: .2em; text-transform: uppercase; font-size: 12px; }
+.academia .sub, .academia .small { color: #a8987a; }
+.epigraph { font-style: italic; color: #a8987a; border-top: 1px solid rgba(201, 162, 39, .35); border-bottom: 1px solid rgba(201, 162, 39, .35); padding: 8px 0; text-align: center; }
+.academia .card, .academia .book { background: linear-gradient(160deg, #2a1f16, #1f1711); border: 1px solid rgba(201, 162, 39, .3); border-radius: 6px; }
+.academia .btn { background: transparent; border: 1px solid rgba(201, 162, 39, .5); border-radius: 4px; color: #eadfc8; }
+.academia .btn.primary { background: #6e1f2a; box-shadow: none; }
+.academia .input { background: #1f1711; border-color: rgba(201, 162, 39, .35); border-radius: 4px; color: #eadfc8; }
+.desk { display: flex; gap: 16px; align-items: center; }
+.desk .c b { font-size: 28px; }
+.timer { font-size: 36px; text-align: center; color: #c9a227; }
+.week { display: flex; gap: 8px; height: 64px; }
+.week .bar { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; border-bottom: 1px solid rgba(201, 162, 39, .5); position: relative; }
+.week .bar i { display: block; background: linear-gradient(#c9a227, #6e1f2a); }
+.week .bar span { position: absolute; bottom: -16px; width: 100%; text-align: center; font-size: 10px; color: #a8987a; }
+.book { display: flex; gap: 12px; text-align: left; padding: 12px; width: 100%; }
+.book .spine { width: 14px; flex: none; border-radius: 2px; background: repeating-linear-gradient(#6e1f2a 0 14px, #c9a227 14px 16px, #6e1f2a 16px 26px); }
+.book:nth-of-type(even) .spine { background: repeating-linear-gradient(#25402f 0 14px, #c9a227 14px 16px, #25402f 16px 26px); }
+.book b { display: block; font-size: 17px; font-weight: 600; }
+.book em { display: block; color: #a8987a; font-size: 13px; margin-bottom: 8px; }
+.academia .pbar { background: rgba(201, 162, 39, .18); }
+.academia .pbar i { background: #c9a227; }

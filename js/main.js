@@ -16,10 +16,18 @@ import * as todo from './ui/todo.js';
 import * as progress from './ui/progress.js';
 import * as settings from './ui/settings.js';
 import { backupNow } from './ui/backup.js';
+import * as schedule from './ui/schedule.js';
+import * as notes from './ui/notes.js';
+import * as reading from './ui/reading.js';
+import * as goals from './ui/goals.js';
+import * as research from './ui/research.js';
+import * as more from './ui/more.js';
+import * as yukino from './ui/yukino.js';
+import { maybeAlert } from './ui/system.js';
 
-const SCREENS = { today, train, bag, todo, progress, settings };
-const TABS = [['today', 'home', 'Today'], ['train', 'train', 'Train'], ['todo', 'todo', 'To-Do'], ['progress', 'progress', 'Progress']];
-const TAB_OF = { bag: 'train', settings: 'progress' };
+const SCREENS = { today, train, bag, todo, progress, settings, schedule, notes, reading, goals, research, more, yukino };
+const TABS = [['today', 'home', 'Today'], ['schedule', 'clock', 'Schedule'], ['train', 'train', 'Train'], ['yukino', 'chat', 'Yukino'], ['more', 'grid', 'More']];
+const TAB_OF = { bag: 'train', settings: 'more', progress: 'more', todo: 'more', notes: 'more', reading: 'more', goals: 'more', research: 'more' };
 
 const query = new URLSearchParams(location.search);
 const todayKey = () => query.get('today') || dayKey(new Date());
@@ -70,6 +78,7 @@ function render() {
   try { cleanup?.(); } catch { /* ignore */ }
   cleanup = null;
   const root = document.getElementById('app');
+  document.body.classList.toggle('library', current() === 'reading');
   root.replaceChildren();
   try { renderScreen(root); } catch (e) { safeMode(root, e); }
 }
@@ -136,11 +145,13 @@ document.addEventListener('visibilitychange', () => {
   swReg?.update().catch(() => {});
   const changed = roll();
   if (changed || renderedDay !== todayKey()) render();
+  maybeAlert(ctx);
 });
 
 roll();
 render();
-greet();
+greet().then(() => maybeAlert(ctx));
+setInterval(() => { if (document.visibilityState === 'visible') maybeAlert(ctx); }, 5 * 60 * 1000);
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('sw.js').then((reg) => {

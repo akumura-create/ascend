@@ -25,7 +25,7 @@ export function render(root, ctx) {
 
 function renderSetup(root, ctx, w) {
   root.append(h('div', {}, h('div', { class: 'eyebrow' }, 'Heavy bag'), h('div', { class: 'title' }, 'Bag Rounds')),
-    h('div', { class: 'sub' }, '3 min work · 1 min rest · all-out burst in the last 25 s of every round. Punch from the legs and hips.'),
+    h('div', { class: 'sub' }, '3 min work · 1 min rest · push past your limits in the final 30 seconds of every round. Punch from the legs and hips.'),
     h('div', { class: 'sechead' }, h('h3', {}, 'Rounds')),
     h('div', { class: 'row' }, [6, 7, 8].map((n) => h('button', { class: 'btn' + (n === roundsChoice ? ' primary' : ''), style: { flex: 1 }, onClick: () => { roundsChoice = n; ctx.render(); } }, n))),
     h('button', { class: 'btn primary block', style: { marginTop: '8px' }, onClick: () => {
@@ -54,12 +54,13 @@ function renderRunning(root, ctx, w) {
   const segs = h('div', { class: 'segs' });
   const burst = h('div', { class: 'sub', style: { textAlign: 'center', minHeight: '18px' } });
   const flash = h('div', { class: 'bag-flash' });
+  const limit = h('div', { class: 'limit hidden', role: 'alert' }, h('b', {}, 'PUSH PAST YOUR LIMITS'), h('span', {}, 'Final 30 seconds'));
   const pauseBtn = h('button', { class: 'cb p' });
 
   root.append(
     h('div', {}, h('div', { class: 'eyebrow' }, w.sessionId === 'bagWalk' ? 'Saturday' : 'Heavy bag'), h('div', { class: 'title' }, 'Bag Rounds')),
     h('div', { style: { position: 'relative' } }, ringBox, h('div', { class: 'bigring', style: { position: 'absolute', inset: 0, margin: '8px auto 0' } }, h('div', { class: 'c' }, label, time, roundTxt))),
-    segs, burst,
+    segs, limit, burst,
     h('div', { class: 'ctr' },
       h('button', { class: 'cb', onClick: () => {
         const now = Date.now(); const p = phaseAt(plan, elapsedOf(ctx.state.workouts.find((x) => x.id === w.id).timer, now));
@@ -97,7 +98,9 @@ function renderRunning(root, ctx, w) {
       lastIndex = p.index;
     }
     const inBurst = p.kind === 'work' && p.burstInMs === 0;
-    if (inBurst && !lastBurst) { sound.bell(); flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go'); }
+    limit.classList.toggle('hidden', !inBurst || !!tm.pausedAt);
+    ringBox.classList.toggle('surge', inBurst && !tm.pausedAt);
+    if (inBurst && !lastBurst) { sound.impact(); navigator.vibrate?.([200, 80, 200]); flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go'); }
     lastBurst = inBurst;
     if (sec !== lastSecond) {
       lastSecond = sec;
@@ -109,10 +112,10 @@ function renderRunning(root, ctx, w) {
       time.textContent = fmt(p.remainingMs);
       time.classList.toggle('burst', inBurst && !tm.pausedAt);
       roundTxt.textContent = `Round ${p.round} of ${tm.rounds}`;
-      ringBox.replaceChildren(ring(size, 12, frac, p.kind === 'work' ? '#ff5d73' : '#22d3ee'));
+      ringBox.replaceChildren(ring(size, 12, frac, inBurst ? '#fbbf24' : p.kind === 'work' ? '#ff5d73' : '#22d3ee'));
       ringBox.firstChild.style.width = '100%'; ringBox.firstChild.style.height = '100%';
       segs.replaceChildren(...Array.from({ length: tm.rounds }, (_, i) => h('span', { class: i + 1 < p.round || (i + 1 === p.round && p.kind === 'rest') ? 'on' : i + 1 === p.round ? 'cur' : '' })));
-      burst.textContent = p.kind === 'work' ? (inBurst ? 'Burst — everything you have' : `All-out burst in ${fmt(p.burstInMs)}`) : 'Breathe. Shake it out.';
+      burst.textContent = p.kind === 'work' ? (inBurst ? 'Everything you have' : `Final push in ${fmt(p.burstInMs)}`) : 'Breathe. Shake it out.';
       pauseBtn.textContent = tm.pausedAt ? 'Resume' : 'Pause';
     }
     raf = requestAnimationFrame(frame);

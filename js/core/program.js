@@ -60,7 +60,7 @@ export const LIFT_SESSIONS = ['upperA', 'lowerA', 'upperB', 'lowerB'];
 
 export const MAIN_LIFTS = ['bench', 'squat', 'deadlift', 'ohp', 'row'];
 
-export const BAG = { rounds: 8, minRounds: 6, workSec: 180, restSec: 60, burstSec: 25 };
+export const BAG = { rounds: 8, minRounds: 6, workSec: 180, restSec: 60, burstSec: 30 };
 
 export const WALK = { minutes: 30, note: '10–12% incline · 3–3.5 mph' };
 

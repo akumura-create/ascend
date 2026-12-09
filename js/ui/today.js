@@ -8,6 +8,9 @@ import { SCHEDULE, SESSIONS, MAIN_LIFTS, findExercise } from '../core/program.js
 import { backupNow } from './backup.js';
 import { openWater, waterRow } from './water.js';
 import { habitsSection } from './habits.js';
+import { openQuestEditor } from './quests-edit.js';
+import { summon, showAlert, completeAlert, abandonAlert } from './system.js';
+import { activeAlert } from '../core/system.js';
 
 let shownQuote = null;
 let shownFor = null;
@@ -62,7 +65,7 @@ export function render(root, ctx) {
   root.append(h('div', { class: 'stats' }, tile('力', 'STR', st.str), tile('忍', 'END', st.end), tile('気', 'VIT', st.vit), tile('律', 'DIS', st.dis)));
 
   // Quests
-  root.append(h('div', { class: 'sechead' }, h('h3', {}, 'Quests'), h('span', { class: 'sub num' }, `${doneCount} of 6`)));
+  root.append(h('div', { class: 'sechead' }, h('h3', {}, 'Quests'), h('span', { class: 'row' }, h('span', { class: 'sub num' }, `${doneCount} of ${qs.length}`), h('button', { class: 'btn sm', onClick: () => openQuestEditor(ctx) }, 'Edit'))));
   const group = h('div', { class: 'group' });
 
   if (state.penalty && state.penalty.day === today) {
@@ -75,7 +78,19 @@ export function render(root, ctx) {
 
   for (const q of qs) group.append(questRow(q, ctx, updateDay, wd));
   root.append(group);
+  root.append(...systemSection(ctx));
   root.append(...habitsSection(ctx));
+}
+
+function systemSection(ctx) {
+  const quest = activeAlert(ctx.state, ctx.today);
+  const head = h('div', { class: 'sechead' }, h('h3', {}, 'System quest'));
+  if (!quest) return [head, h('button', { class: 'btn block sysbtn', onClick: () => summon(ctx) }, 'Summon a quest')];
+  return [head, h('div', { class: 'card syscard stack' },
+    h('button', { class: 'systext', onClick: () => showAlert(ctx, quest) }, quest.text),
+    h('div', { class: 'row' },
+      h('button', { class: 'btn primary', style: { flex: 1 }, onClick: () => completeAlert(ctx, quest.id) }, 'Complete'),
+      h('button', { class: 'btn', onClick: () => abandonAlert(ctx, quest.id) }, 'Give up')))];
 }
 
 function questRow(q, ctx, updateDay, wd) {
@@ -97,6 +112,8 @@ function questRow(q, ctx, updateDay, wd) {
     longPress(el, () => editValue(`${q.label} today (${unit})`, key, unit));
     return el;
   };
+
+  if (q.custom) return row('', () => updateDay((d) => { d.custom = { ...(d.custom || {}), [q.id]: !d.custom?.[q.id] }; }), h('span', { class: 'v' }, q.done ? 'Done' : 'Tap when done'));
 
   switch (q.id) {
     case 'train': {
