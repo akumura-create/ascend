@@ -9,7 +9,7 @@ import { programWeek, isDeloadWeek, arcFor, episodeNumber, weekdayIndex, addDays
 import { restTimer, remainingMs, restSecondsFor, fmt } from '../core/timer.js';
 import { totalXp, finishedWorkouts, recordsIn, isLimitBreak, previousSets, setsFor, liftGain, rankFromProgress, progressFacts, RANKS, liftHistory } from '../core/xp.js';
 import { quoteByTag, EPISODE_TITLES } from '../core/quotes.js';
-import { trainedOn } from '../core/quests.js';
+import { advise, CUES } from '../core/coach.js';
 import * as sound from './sound.js';
 
 let summary = null;
@@ -23,12 +23,14 @@ export function weekInfo(state, today) {
   return { week, deload: isDeloadWeek(week), arc: arcFor(week) };
 }
 
-export function startWorkout(ctx, sessionId) {
-  const { week, deload, arc } = weekInfo(ctx.state, ctx.today);
+export function startWorkout(ctx, sessionId, { light = false } = {}) {
+  const info = weekInfo(ctx.state, ctx.today);
+  const { week, arc } = info;
+  const deload = info.deload || light;
   const episode = episodeNumber(finishedWorkouts(ctx.state).length);
   const id = uid();
   ctx.update((s) => {
-    s.workouts.push({ id, key: ctx.today, sessionId, week, episode, deload, finished: false, sets: [], cur: 0, startedAt: Date.now() });
+    s.workouts.push({ id, key: ctx.today, sessionId, week, episode, deload, light, finished: false, sets: [], cur: 0, startedAt: Date.now() });
   }, { render: false });
   summary = null;
   ctx.moment('episodeCard', { episode, title: EPISODE_TITLES[(episode - 1) % EPISODE_TITLES.length], arc });
@@ -67,17 +69,18 @@ export async function finishWorkout(ctx, id) {
     await ctx.moment('rankUp', rank, `assets/warrior/rank-${rank.toLowerCase()}.jpg`, quoteByTag('discipline', ctx.today));
     ctx.update((st) => { st.rankSeen = rank; }, { render: false });
   }
-  summary = { id, xp: totalXp(ctx.state) - xpBefore, records: recs, sets: w.sets.length, rounds: w.bagRounds || 0, quote: quoteByTag('effort', id) };
+  summary = { id, xp: totalXp(ctx.state) - xpBefore, records: recs, sets: w.sets.length, rounds: w.bagRounds || w.cindyRounds || 0, quote: quoteByTag('effort', id) };
   ctx.go('train');
 }
 
 export function render(root, ctx) {
   const w = activeWorkout(ctx.state);
   if (w && (w.sessionId === 'bag' || w.sessionId === 'bagWalk')) { ctx.go('bag'); return; }
+  if (w?.sessionId === 'cindy') { ctx.go('cindy'); return; }
   return w ? renderActive(root, ctx, w) : renderOverview(root, ctx);
 }
 
-const WEEK_LABEL = { upperA: 'Up A', lowerA: 'Low A', upperB: 'Up B', lowerB: 'Low B', bag: 'Bag', bagWalk: 'Bag+', rest: 'Rest' };
+const WEEK_LABEL = { upperA: 'Up A', lowerA: 'Low A', upperB: 'Up B', lowerB: 'Low B', bag: 'Bag', bagWalk: 'Bag+', cindy: 'Cindy', rest: 'Rest' };
 const DAY_LETTERS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 function sparkline(values, cls = '') {
@@ -110,6 +113,27 @@ function historySheet(ctx, ex) {
     hist.length ? h('div', { class: 'group' }, hist.slice(-8).reverse().map((x) => h('div', { class: 'item' }, h('span', {}, shortDate(x.key)), h('span', { class: 'v' }, setLine(x.sets))))) : h('div', { class: 'sub' }, 'No sets logged yet. Your history and strength chart build up here.')));
 }
 
+// Cindy is an add-on: on its own it doesn't tick off the day's lifting or boxing.
+const sessionDone = (state, key) => state.workouts.some((w) => w.key === key && w.finished && w.sessionId !== 'cindy');
+const FEELS = [['fresh', 'Fresh'], ['ok', 'Normal'], ['rough', 'Beat up']];
+
+// The coach's read on today: check in, get advice, act on it.
+function coachCard(ctx, scheduled) {
+  const { state, today } = ctx;
+  const feel = state.days[today]?.feel;
+  const tip = advise(state, today);
+  const act = {
+    light: ['Start the lighter version', () => { startWorkout(ctx, scheduled, { light: true }); ctx.render(); }],
+    cindy: ['Do a 10 minute Cindy', () => ctx.go('cindy', { minutes: 10 })],
+  };
+  return h('div', { class: 'card stack coach' },
+    h('div', { class: 'coachhead' }, h('span', { class: 'avatar' }, 'C'), h('div', {}, h('div', { class: 'sub' }, 'Coach'), h('b', {}, tip.title))),
+    h('p', {}, tip.text),
+    h('div', { class: 'sub' }, 'How do you feel today?'),
+    h('div', { class: 'segmented' }, FEELS.map(([v, text]) => h('button', { class: v === feel ? 'on' : '', onClick: () => ctx.update((s) => { s.days[today] = { ...(s.days[today] || {}), feel: v }; }) }, text))),
+    tip.actions.map((a) => h('button', { class: 'btn block', onClick: act[a][1] }, act[a][0])));
+}
+
 function renderOverview(root, ctx) {
   const { state, today } = ctx;
   const { week, deload, arc } = weekInfo(state, today);
@@ -124,7 +148,7 @@ function renderOverview(root, ctx) {
 
   root.append(h('div', { class: 'weekstrip' }, SCHEDULE.map((id, i) => {
     const key = addDays(monday, i);
-    const done = trainedOn(key, state);
+    const done = sessionDone(state, key);
     return h('button', { class: [done ? 'done' : '', key === today ? 'today' : '', id === sid ? 'sel' : ''].join(' '), onClick: () => pick(id) },
       h('span', {}, DAY_LETTERS[i]), h('b', {}, done ? '✓' : WEEK_LABEL[id]));
   })));
@@ -132,7 +156,8 @@ function renderOverview(root, ctx) {
   if (summary) root.append(summaryCard(ctx));
 
   const start = (id) => { startWorkout(ctx, id); if (id === 'bag' || id === 'bagWalk') ctx.go('bag'); else ctx.render(); };
-  const doneToday = trainedOn(today, state) && sid === scheduled;
+  const cindyButton = () => h('button', { class: 'btn block', onClick: () => ctx.go('cindy') }, 'Do the Cindy workout');
+  const doneToday = sessionDone(state, today) && sid === scheduled;
 
   if (sid === 'rest') {
     root.append(h('div', { class: 'card hero-train' }, h('div', {}, h('div', { class: 'eyebrow' }, 'Recover'), h('h2', {}, session.name)),
@@ -140,7 +165,10 @@ function renderOverview(root, ctx) {
   } else if (sid === 'bag' || sid === 'bagWalk') {
     root.append(h('div', { class: 'card hero-train' }, h('div', {}, h('div', { class: 'eyebrow' }, doneToday ? 'Done for today' : sid === scheduled ? 'Today' : 'Pick'), h('h2', {}, session.name)),
       h('div', { class: 'facts3' }, h('div', {}, h('b', {}, '8 × 3'), h('span', {}, 'minute rounds')), h('div', {}, h('b', {}, '1:00'), h('span', {}, 'rest')), h('div', {}, h('b', {}, sid === 'bagWalk' ? '30' : '25'), h('span', {}, sid === 'bagWalk' ? 'minute walk after' : 'second final burst'))),
-      h('button', { class: 'btn primary block', onClick: () => start(sid) }, 'Start bag rounds')));
+      h('button', { class: 'btn primary block', onClick: () => start(sid) }, 'Start bag rounds'), cindyButton()));
+  } else if (sid === 'cindy') {
+    root.append(h('div', { class: 'card hero-train' }, h('div', {}, h('h2', {}, 'Cindy'), h('div', { class: 'sub' }, '5 pull-ups, 10 push-ups, 15 squats. As many rounds as you can.')),
+      h('button', { class: 'btn primary block', onClick: () => ctx.go('cindy') }, 'Set up Cindy')));
   } else {
     const planned = muscleSets(sessionEntries(sid, deload));
     root.append(h('div', { class: 'card hero-train' },
@@ -164,6 +192,8 @@ function renderOverview(root, ctx) {
     })));
   }
 
+  if (sid === scheduled) root.append(coachCard(ctx, scheduled));
+
   // This week
   const totals = weekTotals(weekDone);
   const recs = weekDone.reduce((a, w) => a + recordsIn(state, w).length, 0);
@@ -186,8 +216,8 @@ function renderOverview(root, ctx) {
     h('span', { class: 'v num' }, hist.length ? `${hist.at(-1).best} lb` : 'none yet')))));
 
   root.append(h('div', { class: 'sechead' }, h('h3', {}, 'All sessions')));
-  root.append(h('div', { class: 'sessions' }, [...LIFT_SESSIONS, 'bag', 'bagWalk'].map((id) => h('button', { class: 'card', onClick: () => { pick(id); window.scrollTo({ top: 0, behavior: 'smooth' }); } },
-    h('b', {}, SESSIONS[id].name), h('small', {}, SESSIONS[id].focus), h('small', {}, estimateMinutes(id) ? `~${estimateMinutes(id)} min` : 'Timer')))));
+  root.append(h('div', { class: 'sessions' }, [...LIFT_SESSIONS, 'bag', 'bagWalk', 'cindy'].map((id) => h('button', { class: 'card', onClick: () => { pick(id); window.scrollTo({ top: 0, behavior: 'smooth' }); } },
+    h('b', {}, SESSIONS[id].name), h('small', {}, SESSIONS[id].focus), h('small', {}, estimateMinutes(id) ? `~${estimateMinutes(id)} min` : 'Timed')))));
   root.append(h('div', { class: 'sub', style: { textAlign: 'center' } }, MOTTO));
 }
 
@@ -217,7 +247,7 @@ function renderActive(root, ctx, w) {
 
   root.append(h('div', {},
     h('div', { class: 'head' },
-      h('div', { class: 'eyebrow' }, `${session.name} · ${cur + 1} of ${exs.length}${w.deload ? ' · Deload' : ''}`),
+      h('div', { class: 'eyebrow' }, `${session.name} · ${cur + 1} of ${exs.length}${w.light ? ' · Lighter' : w.deload ? ' · Deload' : ''}`),
       h('button', { class: 'btn sm', onClick: () => confirmQuit(ctx, w) }, 'End')),
     h('div', { class: 'title' }, ex.name),
     tech ? h('div', { class: 'technique' }, tech) : null));
@@ -239,6 +269,8 @@ function renderActive(root, ctx, w) {
     class: i === cur ? 'cur' : setsFor(w, e.id).length >= (w.deload ? deloadSets(e.sets) : e.sets) ? 'done' : '',
     onClick: () => setCur(i), 'aria-label': e.name,
   }))));
+
+  if (CUES[ex.id]) root.append(h('div', { class: 'card cues' }, h('div', { class: 'sub' }, 'Coach’s cues'), h('ul', {}, CUES[ex.id].map((c) => h('li', {}, c)))));
 
   const lastLine = prev?.length ? `Last time ${Math.max(...prev.map((s) => s.weight || 0)) || 'BW'}${prev.some((s) => s.weight) ? ' lb' : ''} × ${prev.map((s) => s.reps).join(', ')}` : 'No history yet';
   const card = h('div', { class: 'card' },

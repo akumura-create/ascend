@@ -4,6 +4,7 @@
 (none yet: start one with `/omega <goal>`)
 
 ## Done
+- 2026-12-10 (round 2): book library and Kindle-style reader with go-to-page, Cindy workout, Train coach and cues, weather and outfit, calmer iOS-style look. 117 tests. SW v10.
 - 2026-12-10: Violet nebula redesign, boot-sequence greeting and HUD dashboard, Daily Brief news, PDF/EPUB import with daily page reader, draggable calendar, new Train tab with muscle map, Spotify remote, iPhone audio fix for the boxing timer. 109 tests. SW v9.
 - 2026-12-09: AI mode also accepts a Groq key (gsk_...), default model openai/gpt-oss-120b, editable. SW v8.
 - 2026-12-09: Personal OS 2.0 full spec: quests with difficulty/recurrence, Markdown notes, schedule status + reminders, configurable System quests and boxing timer, warrior companion, Reading Room with flashcards, Analytics, Reflection, Focus, Skills, renameable assistant with real tool use, red/charcoal restyle, new icon. 95 tests. SW v7.

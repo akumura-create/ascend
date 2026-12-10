@@ -97,7 +97,7 @@ export function rollover(state, todayKey) {
 // A workout left open on an earlier day: keep it as finished if any work was logged, else drop it.
 function closeStaleWorkouts(workouts, todayKey) {
   return workouts
-    .filter((w) => w.finished || w.key >= todayKey || w.sets?.length > 0 || w.bagRounds > 0)
+    .filter((w) => w.finished || w.key >= todayKey || w.sets?.length > 0 || w.bagRounds > 0 || w.cindyRounds > 0)
     .map((w) => (w.finished || w.key >= todayKey ? w : { ...w, finished: true, autoFinished: true }));
 }
 

@@ -81,7 +81,7 @@ export function weekTotals(workouts) {
   const per = {};
   for (const s of sets) per[s.exId] = (per[s.exId] || 0) + 1;
   return {
-    sessions: workouts.length,
+    sessions: new Set(workouts.map((w) => w.key)).size,
     sets: sets.length,
     volume: volume(sets),
     muscles: muscleSets(Object.entries(per).map(([exId, n]) => ({ exId, sets: n }))),

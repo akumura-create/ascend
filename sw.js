@@ -1,8 +1,8 @@
 // Offline support: pre-cache the whole app, serve cache-first. Bump VERSION on every deploy.
-const VERSION = 'ascend-v9';
+const VERSION = 'ascend-v10';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css', 'css/neo.css',
-  'vendor/fonts/chakra-petch-latin-500-normal.woff2', 'vendor/fonts/chakra-petch-latin-600-normal.woff2', 'vendor/fonts/chakra-petch-latin-700-normal.woff2',
+  'js/core/coach.js', 'js/core/weather.js', 'js/ui/cindy.js', 'js/ui/weather.js',
   'vendor/pdfjs/pdf.min.mjs', 'vendor/pdfjs/pdf.worker.min.mjs',
   'js/core/body.js', 'js/core/muscles.js', 'js/core/news.js', 'js/core/calendar.js', 'js/core/zip.js', 'js/core/epub.js', 'js/core/pages.js', 'js/core/spotify.js',
   'js/ui/hud.js', 'js/ui/news.js', 'js/ui/bodymap.js', 'js/ui/files.js', 'js/ui/import.js', 'js/ui/reader.js', 'js/ui/spotify.js',

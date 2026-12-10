@@ -75,7 +75,7 @@ export function totalXp(state) {
     if (qs.length && qs.every((q) => q.done) && qs.some((q) => !q.auto)) xp += XP.allQuests;
   }
   for (const w of finishedWorkouts(state)) {
-    xp += XP.workout + (w.sets || []).length * XP.set + (w.bagRounds || 0) * XP.round;
+    xp += XP.workout + (w.sets || []).length * XP.set + ((w.bagRounds || 0) + (w.cindyRounds || 0)) * XP.round;
     xp += recordsIn(state, w).length * XP.record;
     if (isLimitBreak(state, w)) xp += XP.limitBreak;
   }

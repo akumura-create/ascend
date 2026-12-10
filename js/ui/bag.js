@@ -6,6 +6,7 @@ import { weekdayIndex } from '../core/dates.js';
 import { activeWorkout, startWorkout, finishWorkout } from './train.js';
 import * as sound from './sound.js';
 import * as spotify from './spotify.js';
+import { BAG_CUES } from '../core/coach.js';
 import { formSheet, field, input, check, stack } from './forms.js';
 
 export const PUSH_LINES = ['PUSH PAST YOUR LIMITS', 'NO EXCUSES', 'FINISH STRONG', 'ONE MORE ROUND', 'YOUR LIMIT IS A MOVING TARGET'];
@@ -60,6 +61,11 @@ function renderSetup(root, ctx, w) {
       if (c.sound) sound.bell();
       if (c.voice) say('Round one. Begin.');
     } }, 'Start'),
+    h('button', { class: 'btn block', onClick: () => {
+      if (w) ctx.update((s) => { s.workouts = s.workouts.filter((x) => x.id !== w.id); }, { render: false });
+      ctx.go('cindy');
+    } }, 'Do the Cindy workout'),
+    h('div', { class: 'card cues' }, h('div', { class: 'sub' }, 'Coach’s cues'), h('ul', {}, BAG_CUES.map((c) => h('li', {}, c)))),
     h('button', { class: 'btn block', onClick: () => {
       if (w) ctx.update((s) => { s.workouts = s.workouts.filter((x) => x.id !== w.id); });
       ctx.go('train');
@@ -149,7 +155,7 @@ function renderRunning(root, ctx, w) {
       time.textContent = fmt(p.remainingMs);
       time.classList.toggle('burst', inBurst && !tm.pausedAt);
       roundTxt.textContent = `Round ${p.round} of ${tm.rounds}`;
-      ringBox.replaceChildren(ring(size, 12, frac, inBurst ? '#e879f9' : p.kind === 'work' ? '#8b5cf6' : '#22d3ee'));
+      ringBox.replaceChildren(ring(size, 12, frac, inBurst ? '#ff8f8f' : p.kind === 'work' ? '#8b7bf4' : '#ab9ffa'));
       ringBox.firstChild.style.width = '100%'; ringBox.firstChild.style.height = '100%';
       segs.replaceChildren(...Array.from({ length: tm.rounds }, (_, i) => h('span', { class: i + 1 < p.round || (i + 1 === p.round && p.kind === 'rest') ? 'on' : i + 1 === p.round ? 'cur' : '' })));
       burst.textContent = p.kind === 'work' ? (inBurst ? 'Everything you have' : (cfg.push ? `Final push in ${fmt(p.burstInMs)}` : 'Work')) : 'Breathe. Shake it out.';
@@ -172,7 +178,8 @@ function renderDone(root, ctx, w) {
     h('div', { class: 'sub' }, 'Hands down, breathe. That was work.'));
   if (walk) root.append(h('div', { class: 'group' }, h('div', { class: 'item tap', onClick: () => ctx.update((s) => { const x = s.workouts.find((y) => y.id === w.id); x.walk = !x.walk; }) },
     h('div', { class: 'chk' + (w.walk ? ' on' : '') }), h('span', {}, h('span', { class: 't' }, `Incline walk ${WALK.minutes} min`), h('span', { class: 'meta' }, WALK.note)))));
-  root.append(h('button', { class: 'btn primary block', onClick: () => finishWorkout(ctx, w.id) }, 'Finish session'));
+  root.append(h('button', { class: 'btn primary block', onClick: () => finishWorkout(ctx, w.id) }, 'Finish session'),
+    h('button', { class: 'btn block', onClick: async () => { await finishWorkout(ctx, w.id); ctx.go('cindy'); } }, 'Finish, then do Cindy'));
 }
 
 function endEarly(ctx, w) {

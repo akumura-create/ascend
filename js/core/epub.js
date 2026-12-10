@@ -65,6 +65,22 @@ export function resolve(base, href) {
   return parts.join('/');
 }
 
+// The cover picture, if the book declares one.
+export function coverItem(opf, items) {
+  const image = (a) => /^image\//.test(a['media-type'] || '');
+  const named = [...opf.matchAll(/<meta\b[^>]*>/gi)].map((m) => attrs(m[0])).find((a) => a.name === 'cover')?.content;
+  return items.find((a) => image(a) && /\bcover-image\b/.test(a.properties || ''))
+    || items.find((a) => image(a) && a.id === named)
+    || items.find((a) => image(a) && /cover/i.test(`${a.id} ${a.href}`))
+    || null;
+}
+
+// Chapters are the pages where a heading appears.
+export const chaptersOf = (pages) => pages.flatMap((p, page) => {
+  const head = p.find((b) => b.type === 'h');
+  return head ? [{ page, title: head.text }] : [];
+});
+
 export async function parseEpub(buffer) {
   const zip = readZip(buffer);
   const container = await zip.text('META-INF/container.xml');
@@ -82,5 +98,7 @@ export async function parseEpub(buffer) {
   }
   const pages = paginate(blocks);
   if (!pages.length) throw new Error('No readable text in that book. It may be copy-protected.');
-  return { title: meta(opf, 'title'), author: meta(opf, 'creator'), pages };
+  const art = coverItem(opf, [...manifest.values()]);
+  const bytes = art?.href ? await zip.bytes(resolve(opfPath, art.href)).catch(() => null) : null;
+  return { title: meta(opf, 'title'), author: meta(opf, 'creator'), pages, cover: bytes ? { bytes, type: art['media-type'] } : null };
 }

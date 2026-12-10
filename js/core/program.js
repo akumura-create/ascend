@@ -51,6 +51,7 @@ export const SESSIONS = {
   },
   bag: { name: 'Bag Rounds', focus: '6–8 × 3 min', exercises: [] },
   bagWalk: { name: 'Bag Rounds + Walk', focus: 'Rounds, then incline walk', exercises: [] },
+  cindy: { name: 'Cindy', focus: 'As many rounds as you can', exercises: [] },
   rest: { name: 'Rest Day', focus: 'Recover · optional walk', exercises: [] },
 };
 
@@ -63,6 +64,9 @@ export const MAIN_LIFTS = ['bench', 'squat', 'deadlift', 'ohp', 'row'];
 export const BAG = { rounds: 8, minRounds: 6, workSec: 180, restSec: 60, burstSec: 30 };
 
 export const WALK = { minutes: 30, note: '10–12% incline · 3–3.5 mph' };
+
+// The "Cindy" benchmark: rounds of these, back to back, until the clock stops.
+export const CINDY = { minutes: [10, 15, 20], moves: [{ name: 'Pull-ups', reps: 5 }, { name: 'Push-ups', reps: 10 }, { name: 'Air squats', reps: 15 }] };
 
 export const TECHNIQUES = {
   squat: 'Earthbreaker',

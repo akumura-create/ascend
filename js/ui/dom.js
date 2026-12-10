@@ -28,6 +28,17 @@ const ICONS = {
   chat: '<path d="M4 5h16v11H9l-5 4z"/>',
   grid: '<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/>',
   back: '<path d="M15 18l-6-6 6-6"/>',
+  news: '<path d="M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 13h7M7 16h4"/>',
+  book: '<path d="M12 6c-2-1.500-5-1.500-8-.5v13c3-1 6-1 8 .5 2-1.500 5-1.500 8-.5v-13c-3-1-6-1-8 .5zM12 6v13"/>',
+  note: '<path d="M9 18V6l11-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="17.500" cy="16" r="2.500"/>',
+  timer: '<circle cx="12" cy="13" r="8"/><path d="M12 13V9M10 2h4"/>',
+  target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
+  flag: '<path d="M5 21V4h12l-2 4 2 4H5"/>',
+  pen: '<path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/>',
+  moon: '<path d="M20 14A8 8 0 0 1 10 4a8 8 0 1 0 10 10z"/>',
+  pie: '<path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M16 3.500a9 9 0 0 1 4.500 4.500H16z"/>',
+  search: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.500-4.500"/>',
+  list: '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',
   next: '<path d="M9 18l6-6-6-6"/>',
   close: '<path d="M18 6L6 18M6 6l12 12"/>',
   refresh: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/>',
@@ -48,7 +59,7 @@ export function ring(size, stroke, fraction, color = null, track = 'rgba(255,255
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   s.setAttribute('viewBox', `0 0 ${size} ${size}`);
   s.setAttribute('width', size); s.setAttribute('height', size);
-  s.innerHTML = `<defs><linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b5cf6"/><stop offset="1" stop-color="#22d3ee"/></linearGradient></defs><circle cx="${size / 2}" cy="${size / 2}" r="${r}" stroke="${track}" stroke-width="${stroke}" fill="none"/>
+  s.innerHTML = `<defs><linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b7bf4"/><stop offset="1" stop-color="#ab9ffa"/></linearGradient></defs><circle cx="${size / 2}" cy="${size / 2}" r="${r}" stroke="${track}" stroke-width="${stroke}" fill="none"/>
     <circle cx="${size / 2}" cy="${size / 2}" r="${r}" stroke="${color || `url(#${gid})`}" stroke-width="${stroke}" fill="none" stroke-linecap="round"
       stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - f)}" style="transition: stroke-dashoffset .3s"/>`;
   return s;

@@ -10,7 +10,7 @@ export function greetingFor(hour) {
   return 'Good evening,';
 }
 
-export function playGreeting({ name, level, levelFraction, quote, lines = [] }) {
+export function playGreeting({ name, level, levelFraction, quote, lines = [], weather = null }) {
   return new Promise((resolve) => {
     const letters = [...name].map((ch, i) => h('span', { style: { animationDelay: `${2.1 + i * 0.09}s` } }, ch === ' ' ? ' ' : ch));
     const el = h('div', { class: 'greet', role: 'button', 'aria-label': 'Skip greeting' },
@@ -22,6 +22,7 @@ export function playGreeting({ name, level, levelFraction, quote, lines = [] }) 
       h('div', { class: 'hello' }, greetingFor(new Date().getHours())),
       h('div', { class: 'name' }, letters),
       h('div', { class: 'line' }),
+      weather ? h('div', { class: 'gwx' }, h('b', {}, weather.head), h('span', {}, weather.wear)) : null,
       h('div', { class: 'gq' }, `“${quote.text}”`, h('i', {}, quote.by)));
     let done = false;
     const end = () => {
@@ -31,6 +32,6 @@ export function playGreeting({ name, level, levelFraction, quote, lines = [] }) 
     };
     el.addEventListener('click', () => { sound.unlock(); end(); });
     document.body.append(el);
-    setTimeout(end, 5800);
+    setTimeout(end, weather ? 7500 : 5800);
   });
 }

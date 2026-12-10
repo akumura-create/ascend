@@ -59,7 +59,7 @@ export function render(root, ctx) {
     const left = Math.max(0, f.length * 60000 - elapsedMs(f));
     const s = Math.ceil(left / 1000);
     time.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-    const svg = ring(280, 8, left / (f.length * 60000), '#8b5cf6');
+    const svg = ring(280, 8, left / (f.length * 60000), '#8b7bf4');
     svg.style.width = '100%'; svg.style.height = '100%';
     box.replaceChildren(svg);
     if (!left && !done) { done = true; setTimeout(() => finish(ctx, true), 0); }

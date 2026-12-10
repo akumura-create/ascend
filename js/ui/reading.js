@@ -1,15 +1,20 @@
 // The Reading Room: books and articles, sessions, annotations, analytics and spaced-repetition cards.
 import { h, uid, ring, shortDate, sheet } from './dom.js';
-import { formSheet, field, input, area, select, stack, header, section, tabs, empty } from './forms.js';
+import { formSheet, field, input, area, select, stack, header, section, empty } from './forms.js';
 import { STATUSES, goalMinutes, readOn, bookProgress, turnTo, addRead, readingStats } from '../core/reading.js';
 import { GRADES, newCard, review, dueCards, cardsFromText } from '../core/cards.js';
 import { addDays } from '../core/dates.js';
 import { generateCards, hasKey } from './yukino.js';
-import { readBook, newBook } from './import.js';
+import { readBook, newBook, coverFor } from './import.js';
 import { deleteFile } from './files.js';
-import { todayPlan, daysToFinish, perDay } from '../core/pages.js';
+import { todayPlan, daysToFinish, perDay, jumpTo } from '../core/pages.js';
 
 let view = 'shelf';
+let filter = 'all';
+let query = '';
+let sort = 'recent';
+
+const FILTERS = [['all', 'All'], ['reading', 'Reading'], ['want', 'To read'], ['done', 'Finished']];
 
 function editBook(ctx, book = null) {
   const title = input(book?.title, { placeholder: 'Title', maxlength: 140 });
@@ -37,9 +42,36 @@ function editBook(ctx, book = null) {
       });
       return true;
     },
-    onDelete: book ? () => { deleteFile(book.id); ctx.update((s) => { s.books = s.books.filter((b) => b.id !== book.id); }); } : null,
-    deleteLabel: 'Remove entry',
+    onDelete: book ? () => removeBook(ctx, book.id) : null,
+    deleteLabel: 'Remove from library',
   });
+}
+
+function removeBook(ctx, id) {
+  deleteFile(id);
+  ctx.update((s) => { s.books = s.books.filter((b) => b.id !== id); });
+}
+
+// A book's picture: its real cover once loaded, otherwise its title set like one.
+function cover(book) {
+  const el = h('span', { class: 'cover' }, h('span', { class: 'ct' }, h('b', {}, book.title), h('small', {}, book.author || '')));
+  el.style.setProperty('--hue', [...book.title].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7));
+  if (book.file) coverFor(book).then((url) => { if (url) el.replaceChildren(h('img', { src: url, alt: '' })); }).catch(() => {});
+  return el;
+}
+
+function pageSheet(ctx, book) {
+  const page = input(Math.min(book.pages, (book.page || 0) + 1), { type: 'number', inputmode: 'numeric', min: 1, max: book.pages });
+  formSheet('Go to page', field(`Page, 1 to ${book.pages}`, page), { saveLabel: 'Open', onSave: () => {
+    const n = Math.floor(Number(page.value));
+    if (!(n >= 1)) return false;
+    ctx.update((s) => {
+      const i = s.books.findIndex((x) => x.id === book.id);
+      s.books[i] = jumpTo(s.books[i], n - 1, ctx.today);
+    }, { render: false });
+    ctx.go('reader', { id: book.id });
+    return true;
+  } });
 }
 
 async function makeCards(ctx, book, button) {
@@ -59,15 +91,26 @@ async function makeCards(ctx, book, button) {
 }
 
 function bookSheet(ctx, book) {
-  const read = book.file ? h('button', { class: 'btn primary block', type: 'button', onClick: () => { close(); ctx.go('reader', { id: book.id }); } }, 'Open the book') : null;
   const mk = h('button', { class: 'btn block', type: 'button' }, 'Make flashcards');
   mk.addEventListener('click', () => makeCards(ctx, book, mk));
   const part = (label, text) => (text ? h('div', {}, h('div', { class: 'eyebrow' }, label), h('div', { class: 'pre' }, text)) : null);
+  const then = (fn) => () => { close(); fn(); };
+  let armed = false;
+  const remove = h('button', { class: 'btn danger block', type: 'button', onClick: () => {
+    if (!armed) { armed = true; remove.textContent = 'Tap again to remove'; return; }
+    close(); removeBook(ctx, book.id);
+  } }, 'Remove from library');
   const close = sheet(book.title, stack(
-    h('div', { class: 'sub' }, [book.author, book.category, book.type === 'article' ? 'Article' : null].filter(Boolean).join(' · ') || 'No author'),
+    h('div', { class: 'bookhead' }, cover(book), h('div', {}, h('div', {}, book.author || 'Unknown author'),
+      h('div', { class: 'sub' }, [book.pages ? `Page ${book.page || 0} of ${book.pages}` : null, book.category, book.type === 'article' ? 'Article' : null].filter(Boolean).join(' · ')))),
     book.url && /^https?:\/\//i.test(book.url) ? h('a', { class: 'link', href: book.url, target: '_blank', rel: 'noopener' }, 'Open link') : null,
-    read, part('Summary', book.summary), part('Quotations', book.quotes), part('Annotations', book.thoughts),
-    mk, h('button', { class: 'btn primary block', type: 'button', onClick: () => { close(); editBook(ctx, ctx.state.books.find((b) => b.id === book.id)); } }, 'Edit')));
+    book.file ? h('button', { class: 'btn primary block', type: 'button', onClick: then(() => ctx.go('reader', { id: book.id })) }, 'Read') : null,
+    book.file ? h('div', { class: 'row' },
+      h('button', { class: 'btn', type: 'button', style: { flex: 1 }, onClick: then(() => pageSheet(ctx, book)) }, 'Go to page'),
+      h('button', { class: 'btn', type: 'button', style: { flex: 1 }, onClick: then(() => planSheet(ctx, book)) }, 'Daily pages')) : null,
+    part('Summary', book.summary), part('Quotations', book.quotes), part('Annotations', book.thoughts),
+    h('button', { class: 'btn block', type: 'button', onClick: then(() => editBook(ctx, ctx.state.books.find((b) => b.id === book.id))) }, 'Edit details'),
+    mk, remove));
 }
 
 // How fast to get through an imported book: a fixed number of pages, or finish by a date.
@@ -87,40 +130,79 @@ function planSheet(ctx, book) {
   } });
 }
 
-function importButton(ctx) {
-  const file = h('input', { type: 'file', accept: '.pdf,.epub,application/pdf,application/epub+zip', class: 'hidden' });
-  const button = h('button', { class: 'btn primary block', onClick: () => file.click() }, 'Import a PDF or EPUB');
+// One "+" for everything that adds to the library.
+function addButton(ctx) {
+  const file = h('input', { type: 'file', accept: '.pdf,.epub,application/pdf,application/epub+zip', class: 'hidden', multiple: true });
+  const button = h('button', { class: 'iconbtn add', 'aria-label': 'Add a book', onClick: () => {
+    const close = sheet('Add to your library', stack(
+      h('button', { class: 'btn primary block', type: 'button', onClick: () => { close(); file.click(); } }, 'Import PDF or EPUB files'),
+      h('button', { class: 'btn block', type: 'button', onClick: () => { close(); editBook(ctx); } }, 'Add a paper book or article'),
+      h('div', { class: 'sub' }, 'Imported files stay on this phone. They are not part of the backup.')));
+  } }, '+');
   file.addEventListener('change', async () => {
-    const chosen = file.files?.[0];
+    const chosen = [...(file.files || [])];
     file.value = '';
-    if (!chosen) return;
-    button.disabled = true; button.textContent = 'Reading the file…';
-    const id = uid();
-    try {
-      const meta = await readBook(id, chosen);
-      ctx.update((s) => { s.books.push(newBook(id, meta, ctx.today)); });
-      navigator.storage?.persist?.();
-      ctx.moment('banner', 'Added to your shelf', meta.title, { icon: '✓' });
-    } catch (e) {
-      button.disabled = false; button.textContent = 'Import a PDF or EPUB';
-      ctx.moment('banner', 'Couldn’t import', e.message, { icon: '!', red: true, ms: 6000 });
+    if (!chosen.length) return;
+    button.disabled = true; button.textContent = '…';
+    const added = [], failed = [];
+    for (const one of chosen) {
+      const id = uid();
+      try { added.push(newBook(id, await readBook(id, one), ctx.today)); } catch (e) { failed.push(e.message); }
     }
+    button.disabled = false; button.textContent = '+';
+    if (added.length) {
+      ctx.update((s) => { s.books.push(...added); });
+      navigator.storage?.persist?.();
+    }
+    if (failed.length) ctx.moment('banner', 'Couldn’t import', failed[0], { icon: '!', red: true, ms: 6000 });
+    else if (added.length) ctx.moment('banner', 'Added to your library', added.length === 1 ? added[0].title : `${added.length} books`, { icon: '✓' });
   });
-  return h('div', {}, button, file);
+  return h('span', {}, button, file);
 }
 
 // The next reading session, front and centre.
-function todayCards(ctx) {
+function continueCards(ctx) {
   return ctx.state.books.filter((b) => b.file && b.status === 'reading').map((b) => {
     const plan = todayPlan(b, ctx.today);
     const days = daysToFinish(b, ctx.today);
-    return h('div', { class: 'card stack' },
-      h('div', {}, h('div', { class: 'eyebrow' }, plan.done ? 'Done for today' : 'Today’s pages'), h('b', { class: 'big' }, b.title),
-        h('div', { class: 'sub' }, plan.done ? `Read ${plan.count} of ${plan.count}. ${days} days left at this pace.` : `Pages ${plan.from + 1} to ${plan.to}, ${plan.left} to go. Finishes in ${days} days.`)),
-      h('span', { class: 'pbar' }, h('i', { style: { width: `${bookProgress(b) * 100}%` } })),
-      h('div', { class: 'row' }, h('button', { class: 'btn primary', style: { flex: 2 }, onClick: () => ctx.go('reader', { id: b.id }) }, plan.done ? 'Read more' : 'Start session'),
-        h('button', { class: 'btn', style: { flex: 1 }, onClick: () => planSheet(ctx, b) }, 'Pace')));
+    return h('div', { class: 'card nowread' },
+      h('button', { class: 'coverbtn', 'aria-label': `About ${b.title}`, onClick: () => bookSheet(ctx, b) }, cover(b)),
+      h('div', { class: 'grow' },
+        h('div', { class: 'eyebrow' }, plan.done ? 'Done for today' : 'Today’s pages'),
+        h('b', { class: 'name' }, b.title),
+        h('div', { class: 'sub' }, plan.done ? `${plan.count} of ${plan.count} read. ${days} days to go.` : `${plan.left} pages to go today. Done in ${days} days.`),
+        h('span', { class: 'pbar' }, h('i', { style: { width: `${bookProgress(b) * 100}%` } })),
+        h('button', { class: 'btn primary sm', onClick: () => ctx.go('reader', { id: b.id }) }, plan.done ? 'Read more' : 'Start session')));
   });
+}
+
+// The shelf: search, filter, sort, and a grid of covers.
+function library(ctx) {
+  const grid = h('div', { class: 'shelfgrid' });
+  const books = () => {
+    const q = query.trim().toLowerCase();
+    const list = ctx.state.books.filter((b) => (filter === 'all' || b.status === filter) && (!q || `${b.title} ${b.author || ''} ${b.category || ''}`.toLowerCase().includes(q)));
+    const by = { recent: (a, b) => String(b.added || '').localeCompare(String(a.added || '')), title: (a, b) => a.title.localeCompare(b.title), author: (a, b) => (a.author || '~').localeCompare(b.author || '~') };
+    return list.sort(by[sort]);
+  };
+  const fill = () => {
+    const list = books();
+    grid.replaceChildren(...list.map((b) => h('button', { class: 'shelfbook', onClick: () => bookSheet(ctx, b) },
+      cover(b), h('span', { class: 'pbar' }, h('i', { style: { width: `${bookProgress(b) * 100}%` } })),
+      h('b', {}, b.title), h('small', {}, b.status === 'done' ? 'Finished' : b.pages ? `${Math.round(bookProgress(b) * 100)}%` : `Page ${b.page || 0}`))));
+    if (!list.length) grid.replaceChildren(h('div', { class: 'card sub wide' }, ctx.state.books.length ? 'No books match.' : 'Your library is empty. Tap + to import a PDF or EPUB.'));
+  };
+  const search = input(query, { type: 'search', placeholder: 'Search title or author', 'aria-label': 'Search your library' });
+  search.addEventListener('input', () => { query = search.value; fill(); });
+  const order = select([['recent', 'Recently added'], ['title', 'Title'], ['author', 'Author']], sort);
+  order.addEventListener('change', () => { sort = order.value; fill(); });
+  fill();
+  return [
+    search,
+    h('div', { class: 'segmented' }, FILTERS.map(([v, text]) => h('button', { class: v === filter ? 'on' : '', onClick: () => { filter = v; ctx.render(); } }, text))),
+    h('div', { class: 'sortrow' }, h('span', { class: 'sub' }, `${ctx.state.books.length} item${ctx.state.books.length === 1 ? '' : 's'}`), order),
+    grid,
+  ];
 }
 
 function logSession(ctx, minutes) {
@@ -173,7 +255,7 @@ function cardsView(wrap, ctx) {
     wrap.append(h('div', { class: 'sub' }, `${due.length} due. Answer from memory before you look.`), h('div', { class: 'card stack flash' }, h('div', {}, card.front), answer), show, grades);
   } else wrap.append(empty(ctx.state.flashcards.length ? 'Nothing due. Come back when the schedule says so.' : 'No cards yet. Add one, or make them from a book’s annotations.'));
   wrap.append(h('button', { class: 'btn block', onClick: () => editCard(ctx) }, '+ New card'));
-  if (ctx.state.flashcards.length) wrap.append(h('h3', { class: 'shelf' }, `All cards (${ctx.state.flashcards.length})`), h('div', { class: 'group' }, ctx.state.flashcards.map((c) => h('button', { class: 'item tap', onClick: () => editCard(ctx, c) }, h('span', { class: 'grow' }, c.front), h('span', { class: 'v' }, shortDate(c.due))))));
+  if (ctx.state.flashcards.length) wrap.append(h('h3', { class: 'shelfhead' }, `All cards (${ctx.state.flashcards.length})`), h('div', { class: 'group' }, ctx.state.flashcards.map((c) => h('button', { class: 'item tap', onClick: () => editCard(ctx, c) }, h('span', { class: 'grow' }, c.front), h('span', { class: 'v' }, shortDate(c.due))))));
 }
 
 function statsView(wrap, ctx) {
@@ -181,7 +263,7 @@ function statsView(wrap, ctx) {
   const cell = (v, l) => h('div', { class: 'card' }, h('b', { class: 'big num' }, v), h('span', { class: 'small' }, l));
   wrap.append(h('div', { class: 'tiles' }, cell(s.completed, 'finished'), cell(s.pages, 'pages logged'), cell(s.streak, 'day streak'), cell(s.avgSession, 'avg min per session'), cell(s.weekMin, `min this week (${s.weekPages} pages)`), cell(s.monthMin, `min in 30 days (${s.monthPages} pages)`)));
   const log = [...ctx.state.readSessions].reverse().slice(0, 30);
-  wrap.append(h('h3', { class: 'shelf' }, 'History'), log.length ? h('div', { class: 'group' }, log.map((x) => h('div', { class: 'item' },
+  wrap.append(h('h3', { class: 'shelfhead' }, 'History'), log.length ? h('div', { class: 'group' }, log.map((x) => h('div', { class: 'item' },
     h('span', { class: 'grow' }, ctx.state.books.find((b) => b.id === x.bookId)?.title || 'Reading', h('span', { class: 'meta' }, `${shortDate(x.key)} · ${x.min} min${x.pages ? ` · ${x.pages} pages` : ''}`)),
     h('button', { class: 'editbtn', 'aria-label': 'Delete session', onClick: () => ctx.update((st) => { st.readSessions = st.readSessions.filter((y) => y.id !== x.id); addRead(st, x.key, -x.min, -x.pages); }) }, '×')))) : empty('Sessions you log appear here.'));
 }
@@ -190,20 +272,21 @@ export function render(root, ctx) {
   const { state, today } = ctx;
   const goal = goalMinutes(state);
   const r = readOn(state, today);
-  const wrap = h('div', { class: 'academia' });
+  const wrap = h('div', { class: 'library' });
   root.append(wrap);
-  wrap.append(header('Lectio', 'The Reading Room'),
-    tabs([['shelf', 'Shelf'], ['cards', `Cards (${dueCards(state.flashcards, today).length})`], ['stats', 'Record']], view, (v) => { view = v; ctx.render(); }));
+  wrap.append(header('Reading Room', 'Library', addButton(ctx)),
+    h('div', { class: 'segmented' }, [['shelf', 'Books'], ['cards', `Cards (${dueCards(state.flashcards, today).length})`], ['stats', 'Record']].map(([v, text]) =>
+      h('button', { class: v === view ? 'on' : '', onClick: () => { view = v; ctx.render(); } }, text))));
   if (view === 'cards') { cardsView(wrap, ctx); return undefined; }
   if (view === 'stats') { statsView(wrap, ctx); return undefined; }
 
-  wrap.append(...todayCards(ctx), importButton(ctx));
+  wrap.append(...continueCards(ctx), ...library(ctx), section('Reading time'));
 
   const startedAt = state.readingTimer;
   const clockEl = h('div', { class: 'timer num' });
   const elapsedMin = () => Math.max(1, Math.round((Date.now() - startedAt) / 60000));
   wrap.append(h('div', { class: 'card desk' },
-    h('div', { class: 'ring' }, ring(104, 5, r.min / goal, '#a8825a', 'rgba(168,130,90,.18)'), h('div', { class: 'c' }, h('b', { class: 'num' }, r.min), h('span', { class: 'small' }, `of ${goal} min`))),
+    h('div', { class: 'ring' }, ring(104, 6, r.min / goal), h('div', { class: 'c' }, h('b', { class: 'num' }, r.min), h('span', { class: 'small' }, `of ${goal} min`))),
     h('div', { class: 'stack grow' },
       startedAt ? clockEl : h('div', { class: 'sub' }, `${r.pages} pages today`),
       h('button', { class: 'btn primary', onClick: () => (startedAt ? logSession(ctx, elapsedMin()) : ctx.update((s) => { s.readingTimer = Date.now(); })) }, startedAt ? 'Close the book' : 'Begin session'),
@@ -214,17 +297,6 @@ export function render(root, ctx) {
   const goalSel = select([10, 15, 20, 30, 45, 60].map((n) => [n, `Daily target: ${n} minutes`]), goal);
   goalSel.addEventListener('change', () => ctx.update((s) => { s.readingGoalMin = Number(goalSel.value); }));
   wrap.append(goalSel);
-
-  for (const [status, label] of STATUSES) {
-    const books = state.books.filter((b) => b.status === status);
-    if (!books.length) continue;
-    wrap.append(h('h3', { class: 'shelf' }, label), ...books.map((b) => h('button', { class: 'book', onClick: () => bookSheet(ctx, b) },
-      h('span', { class: 'spine' }),
-      h('span', { class: 'grow' }, h('b', {}, b.title), h('em', {}, [b.author, b.category].filter(Boolean).join(' · ') || (b.type === 'article' ? 'Article' : 'Unknown author')),
-        h('span', { class: 'pbar' }, h('i', { style: { width: `${bookProgress(b) * 100}%` } })),
-        h('span', { class: 'small' }, b.pages ? `page ${b.page || 0} of ${b.pages}` : `page ${b.page || 0}`)))));
-  }
-  wrap.append(h('button', { class: 'btn block', onClick: () => editBook(ctx) }, '+ Add a book or article'));
 
   if (!startedAt) return undefined;
   const tick = () => { const s = Math.floor((Date.now() - startedAt) / 1000); clockEl.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };

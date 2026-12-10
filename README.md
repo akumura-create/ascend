@@ -23,7 +23,9 @@ Reon's personal level-up training app: a home-screen web app for iPhone. Your da
 - **Schedule**: your events plus a suggested day around them. Drag a block by its dots to change the time, or onto a day to move it. Drag tasks onto the day.
 - **Quests**: your own quests with difficulty, XP, deadlines, recurrence, history and milestones.
 - **Train**: week strip, muscle map, lift history, live workout screen, and a boxing timer with PUSH MODE.
-- **Reading Room**: import a PDF or EPUB. Set pages per day or a finish-by date, and a session opens at today's pages. Imported files stay on the phone and are not in the backup file.
+- **Reading Room**: a library with covers, search, filters and sorting. Add paper books or import a PDF or EPUB, remove books, and jump to any page. The reader has contents, a page slider and paper, sepia or dark themes. Set pages per day or a finish-by date, and a session opens at today's pages. Imported files stay on the phone and are not in the backup file.
+- **Coach and Cindy**: the Train tab has a coach (check in how you feel; it suggests a lighter session or a short finisher) and technique cues for every exercise. Cindy (5 pull-ups, 10 push-ups, 15 squats for 10, 15 or 20 minutes) is available on boxing days and under More.
+- **Weather**: set your location once to see today's forecast and what to wear, on the dashboard and in the greeting.
 - **Music**: a Spotify remote (see below).
 - **Assistant** (tap your warrior): rename it in Settings. Without an API key it only runs commands and data reports. With your own Groq or Anthropic key it converses and can add tasks, notes, events, quests, goals and flashcards.
 - **More**: Notes, Analytics, Daily Reflection, Focus, Goals & Skills, To-Do, Progress, Research, Settings.

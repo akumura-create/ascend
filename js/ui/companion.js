@@ -46,7 +46,7 @@ export function mount(ctx, screen) {
   const src = plain ? 'assets/icons/icon-192.png' : `assets/warrior/rank-${rankFromProgress(progressFacts(ctx.state)).toLowerCase()}.jpg`;
   if (img.getAttribute('src') !== src) img.setAttribute('src', src);
   node.classList.toggle('plain', plain);
-  const busy = screen === 'yukino' || screen === 'bag' || (screen === 'notes' && ctx.params.id) || ctx.state.workouts.some((w) => !w.finished && screen === 'train');
+  const busy = screen === 'yukino' || screen === 'bag' || screen === 'cindy' || (screen === 'notes' && ctx.params.id) || ctx.state.workouts.some((w) => !w.finished && screen === 'train');
   node.classList.toggle('hidden', !ctx.state.profile || !!busy);
 }
 

@@ -26,16 +26,17 @@ export function readZip(buffer) {
     at += 46 + nameLen + skip;
   }
 
-  const text = async (name) => {
+  const raw = async (name) => {
     const e = entries.get(name);
     if (!e) return null;
     if (e.size > MAX_ENTRY) throw new Error('A chapter in that book is too large to open.');
     const start = e.local + 30 + view.getUint16(e.local + 26, true) + view.getUint16(e.local + 28, true);
     const data = bytes.subarray(start, start + e.packed);
-    if (e.method === 0) return utf8.decode(data);
+    if (e.method === 0) return data.slice();
     if (e.method !== 8) throw new Error('That EPUB uses a compression this app can’t read.');
     const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-    return new Response(stream).text();
+    return new Uint8Array(await new Response(stream).arrayBuffer());
   };
-  return { names: [...entries.keys()], text };
+  const text = async (name) => { const data = await raw(name); return data && utf8.decode(data); };
+  return { names: [...entries.keys()], text, bytes: raw };
 }

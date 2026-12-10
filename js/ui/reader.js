@@ -1,53 +1,82 @@
-// The reader: opens at your place with today's pages queued, and logs what you read as you turn.
-import { h, uid, icon } from './dom.js';
+// The reader, laid out like an e-reader: tap or swipe to turn, jump to any page, contents, and three paper colours.
+import { h, uid, icon, sheet } from './dom.js';
+import { formSheet, field, input } from './forms.js';
 import { getFile } from './files.js';
 import { openPdf, readBook } from './import.js';
-import { todayPlan, startOfDay } from '../core/pages.js';
+import { todayPlan, startOfDay, jumpTo } from '../core/pages.js';
+import { chaptersOf } from '../core/epub.js';
 import { addRead } from '../core/reading.js';
 
-const SIZES = [16, 18, 21, 24];
+const SIZES = [[15, 'XS'], [17, 'S'], [19, 'M'], [21, 'L'], [24, 'XL']];
+const THEMES = [['paper', 'White'], ['sepia', 'Sepia'], ['dark', 'Dark']];
 const IDLE_CAP = 5 * 60 * 1000; // a page left open longer than this doesn't count as reading
+
+async function pdfContents(doc) {
+  const out = [];
+  const walk = async (items, depth) => {
+    for (const item of items || []) {
+      if (out.length >= 300) return;
+      try {
+        const dest = typeof item.dest === 'string' ? await doc.getDestination(item.dest) : item.dest;
+        if (dest) out.push({ page: await doc.getPageIndex(dest[0]), title: item.title, depth });
+      } catch { /* a broken bookmark is skipped */ }
+      if (depth < 1) await walk(item.items, depth + 1);
+    }
+  };
+  await walk(await doc.getOutline(), 0);
+  return out;
+}
 
 export function render(root, ctx) {
   const id = ctx.params.id;
   const find = () => ctx.state.books.find((b) => b.id === id);
   if (!find()?.file) { ctx.go('reading'); return undefined; }
 
-  // Pin where today started, then open on the next unread page.
+  // Pin where today started, then open at the bookmark.
   if (find().dayStart?.key !== ctx.today) {
     ctx.update((s) => { const b = s.books.find((x) => x.id === id); b.dayStart = { key: ctx.today, page: startOfDay(b, ctx.today) }; }, { render: false });
   }
-  let index = Math.min(find().page || 0, find().pages - 1);
+  let index = Math.max(0, Math.min(find().page || 0, find().pages - 1));
   let turnedAt = Date.now(), activeMs = 0, logged = 0;
   const sitting = uid();
-  let content = null, doc = null, alive = true, drawing = 0;
+  let content = null, doc = null, chapters = [], alive = true, drawing = 0;
+  const prefs = () => ctx.state.prefs || {};
+  const setPref = (patch) => ctx.update((s) => { s.prefs = { ...s.prefs, ...patch }; }, { render: false });
 
-  const leaf = h('div', { class: 'leaf' + (ctx.state.prefs?.readerNight === false ? '' : ' night') }, h('p', {}, 'Opening…'));
-  const bar = h('i', {});
-  const status = h('span', {});
-  const back = h('button', { class: 'btn' }, 'Back');
-  const next = h('button', { class: 'btn primary' }, 'Next page');
-  const tools = h('span', { class: 'row' });
+  const leaf = h('div', { class: 'leaf' }, h('p', {}, 'Opening…'));
+  const view = h('div', { class: 'rpage' }, leaf);
+  const place = h('button', { class: 'rplace num', 'aria-label': 'Go to page', onClick: () => gotoSheet() });
+  const todayLine = h('div', { class: 'rtoday' });
+  const slider = h('input', { type: 'range', min: 1, max: find().pages, value: index + 1, 'aria-label': 'Page' });
+  const shell = h('div', { class: `reader theme-${prefs().readerTheme || 'paper'}` },
+    h('div', { class: 'rbar' },
+      h('button', { class: 'rbtn', 'aria-label': 'Back to the library', onClick: () => ctx.go('reading') }, icon('back')),
+      h('div', { class: 'rtitle' }, h('b', {}, find().title), h('span', {}, find().author || '')),
+      h('button', { class: 'rbtn', 'aria-label': 'Contents', onClick: () => contentsSheet() }, icon('list')),
+      h('button', { class: 'rbtn aa', 'aria-label': 'Text and colour', onClick: () => lookSheet() }, 'Aa')),
+    view,
+    h('div', { class: 'rfoot' },
+      slider,
+      h('div', { class: 'rnav' },
+        h('button', { class: 'rbtn', 'aria-label': 'Previous page', onClick: () => turn(-1) }, icon('back')),
+        place,
+        h('button', { class: 'rbtn', 'aria-label': 'Next page', onClick: () => turn(1) }, icon('next'))),
+      todayLine));
+  root.append(shell);
+  const size = () => leaf.style.setProperty('--fs', `${prefs().readerSize || 19}px`);
+  size();
 
-  root.append(h('div', { class: 'reader' },
-    h('div', { class: 'top' }, h('button', { class: 'iconbtn', 'aria-label': 'Back to the shelf', onClick: () => ctx.go('reading') }, icon('back')), h('b', {}, find().title), tools),
-    h('div', { class: 'todaybar' }, status, h('span', { class: 'pbar' }, bar)),
-    leaf,
-    h('div', { class: 'turn' }, back, next)));
-
+  const label = (i) => place.replaceChildren(h('b', {}, `Page ${i + 1} of ${find().pages}`), h('span', {}, `${Math.round(((i + 1) / find().pages) * 100)}%`));
   const progress = () => {
-    const book = find();
-    const plan = todayPlan(book, ctx.today);
-    status.textContent = plan.done
-      ? `Today’s ${plan.count} pages are done. Page ${index + 1} of ${book.pages}.`
-      : `Today: ${plan.read} of ${plan.count} pages. Page ${index + 1} of ${book.pages}.`;
-    bar.style.width = `${plan.count ? (plan.read / plan.count) * 100 : 100}%`;
-    back.disabled = index === 0;
-    next.textContent = index >= book.pages - 1 ? 'Finish book' : index + 1 === plan.to && !plan.done ? 'Finish today’s pages' : 'Next page';
+    const plan = todayPlan(find(), ctx.today);
+    label(index);
+    slider.value = index + 1;
+    slider.style.setProperty('--fill', `${find().pages > 1 ? (index / (find().pages - 1)) * 100 : 100}%`);
+    todayLine.textContent = plan.done ? `Today’s ${plan.count} pages are done` : `Today: ${plan.read} of ${plan.count} pages`;
   };
 
   const draw = async () => {
-    const turn = ++drawing;
+    const turnNo = ++drawing;
     progress();
     if (!content) return;
     if (content.kind === 'epub') {
@@ -59,19 +88,18 @@ export function render(root, ctx) {
       const viewport = page.getViewport({ scale: (width / base.width) * Math.min(3, window.devicePixelRatio || 1) });
       const canvas = h('canvas', { width: Math.floor(viewport.width), height: Math.floor(viewport.height), 'aria-label': `Page ${index + 1}` });
       await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
-      if (!alive || turn !== drawing) return;
+      if (!alive || turnNo !== drawing) return;
       leaf.replaceChildren(canvas);
     }
-    window.scrollTo(0, 0);
+    view.scrollTop = 0;
   };
 
-  // Moving forward past a new page counts it as read.
+  // Turning forward past a new page counts it as read.
   const record = () => {
     const now = Date.now();
     activeMs += Math.min(IDLE_CAP, now - turnedAt);
     turnedAt = now;
-    const book = find();
-    if (index + 1 <= (book.page || 0)) return;
+    if (index + 1 <= (find().page || 0)) return;
     const minutes = Math.round(activeMs / 60000);
     const added = minutes - logged;
     logged = minutes;
@@ -87,42 +115,90 @@ export function render(root, ctx) {
     }, { render: false });
   };
 
-  next.addEventListener('click', () => {
+  const turn = (step) => {
     if (!content) return;
-    const before = todayPlan(find(), ctx.today).done;
-    record();
-    if (!before && todayPlan(find(), ctx.today).done) ctx.moment('banner', 'Today’s pages are done', 'Keep going or close the book', { icon: '✓' });
-    if (index >= find().pages - 1) { ctx.go('reading'); return; }
-    index++;
-    draw();
-  });
-  back.addEventListener('click', () => { if (index > 0) { activeMs += Math.min(IDLE_CAP, Date.now() - turnedAt); turnedAt = Date.now(); index--; draw(); } });
-
-  const load = async () => {
-    const stored = await getFile(id).catch(() => null);
-    if (!alive) return;
-    if (!stored) { missing(); return; }
-    content = stored;
-    if (stored.kind === 'pdf') {
-      doc = await openPdf(stored.data);
-      if (!alive) { doc.destroy(); return; }
-      tools.replaceChildren(h('button', { class: 'btn sm', onClick: () => {
-        const night = leaf.classList.toggle('night');
-        ctx.update((s) => { s.prefs = { ...s.prefs, readerNight: night }; }, { render: false });
-      } }, 'Night'));
+    if (step > 0) {
+      const before = todayPlan(find(), ctx.today).done;
+      record();
+      if (!before && todayPlan(find(), ctx.today).done) ctx.moment('banner', 'Today’s pages are done', 'Keep going or close the book', { icon: '✓' });
+      if (index >= find().pages - 1) { ctx.go('reading'); return; }
     } else {
-      let size = Math.max(0, SIZES.indexOf(ctx.state.prefs?.readerSize || 18));
-      const apply = (step) => {
-        size = Math.max(0, Math.min(SIZES.length - 1, size + step));
-        leaf.style.setProperty('--fs', `${SIZES[size]}px`);
-        if (step) ctx.update((s) => { s.prefs = { ...s.prefs, readerSize: SIZES[size] }; }, { render: false });
-      };
-      apply(0);
-      tools.replaceChildren(h('button', { class: 'btn sm', 'aria-label': 'Smaller text', onClick: () => apply(-1) }, 'A−'), h('button', { class: 'btn sm', 'aria-label': 'Larger text', onClick: () => apply(1) }, 'A+'));
+      if (index === 0) return;
+      activeMs += Math.min(IDLE_CAP, Date.now() - turnedAt);
+      turnedAt = Date.now();
     }
-    turnedAt = Date.now();
-    await draw();
+    index += step;
+    draw();
   };
+
+  const jump = (target) => {
+    if (!content) return;
+    ctx.update((s) => {
+      const i = s.books.findIndex((x) => x.id === id);
+      s.books[i] = jumpTo(s.books[i], target, ctx.today);
+    }, { render: false });
+    index = find().page;
+    turnedAt = Date.now();
+    draw();
+  };
+
+  slider.addEventListener('input', () => label(Number(slider.value) - 1));
+  slider.addEventListener('change', () => jump(Number(slider.value) - 1));
+
+  function gotoSheet() {
+    const page = input(index + 1, { type: 'number', inputmode: 'numeric', min: 1, max: find().pages });
+    formSheet('Go to page', field(`Page, 1 to ${find().pages}`, page), { saveLabel: 'Go', onSave: () => {
+      const n = Math.floor(Number(page.value));
+      if (!(n >= 1)) return false;
+      jump(n - 1);
+      return true;
+    } });
+    page.select();
+  }
+
+  function contentsSheet() {
+    const here = chapters.reduce((a, c, i) => (c.page <= index ? i : a), -1);
+    const close = sheet('Contents', h('div', { class: 'stack' },
+      chapters.length
+        ? h('div', { class: 'group toc' }, chapters.map((c, i) => h('button', { class: 'item tap' + (i === here ? ' on' : ''), onClick: () => { close(); jump(c.page); } },
+          h('span', { class: 'grow', style: { paddingLeft: `${(c.depth || 0) * 16}px` } }, c.title), h('span', { class: 'v num' }, c.page + 1))))
+        : h('div', { class: 'sub' }, 'This book has no table of contents. Go to a page number instead.'),
+      h('button', { class: 'btn block', onClick: () => { close(); gotoSheet(); } }, 'Go to a page')));
+  }
+
+  function lookSheet() {
+    const pick = (current, options, onPick) => {
+      const row = h('div', { class: 'segmented' }, options.map(([value, text]) => h('button', { type: 'button', class: value === current ? 'on' : '', onClick: (e) => {
+        row.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === e.currentTarget));
+        onPick(value);
+      } }, text)));
+      return row;
+    };
+    const theme = pick(prefs().readerTheme || 'paper', THEMES, (v) => { shell.className = shell.className.replace(/theme-\w+/, `theme-${v}`); setPref({ readerTheme: v }); });
+    const text = content?.kind === 'epub' ? pick(prefs().readerSize || 19, SIZES, (v) => { setPref({ readerSize: v }); size(); }) : null;
+    sheet('Appearance', h('div', { class: 'stack' }, h('div', { class: 'sub' }, 'Page colour'), theme, text ? h('div', { class: 'sub' }, 'Text size') : null, text));
+  }
+
+  // Tap the sides to turn, the middle to hide the bars; swiping also turns.
+  let from = null, swiped = false;
+  view.addEventListener('touchstart', (e) => { from = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null; swiped = false; }, { passive: true });
+  view.addEventListener('touchend', (e) => {
+    if (!from) return;
+    const dx = e.changedTouches[0].clientX - from.x, dy = e.changedTouches[0].clientY - from.y;
+    from = null;
+    if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.5) { swiped = true; turn(dx < 0 ? 1 : -1); }
+  }, { passive: true });
+  view.addEventListener('click', (e) => {
+    if (swiped || e.target.closest('button') || String(window.getSelection?.() || '')) return;
+    const box = view.getBoundingClientRect();
+    const at = (e.clientX - box.left) / box.width;
+    if (at < 0.25) turn(-1); else if (at > 0.75) turn(1); else shell.classList.toggle('bare');
+  });
+  const keys = (e) => {
+    if (document.querySelector('.scrim') || e.target.closest?.('input')) return;
+    if (e.key === 'ArrowRight') turn(1); else if (e.key === 'ArrowLeft') turn(-1);
+  };
+  document.addEventListener('keydown', keys);
 
   // Backups hold your place and notes but not the book itself.
   const missing = () => {
@@ -134,6 +210,25 @@ export function render(root, ctx) {
     leaf.replaceChildren(h('p', {}, 'The book file isn’t on this phone. Choose it again and your place is kept.'), h('button', { class: 'btn', onClick: () => file.click() }, 'Choose the file'), file);
   };
 
+  const load = async () => {
+    const stored = await getFile(id).catch(() => null);
+    if (!alive) return;
+    if (!stored) { missing(); return; }
+    if (stored.kind === 'pdf') {
+      doc = await openPdf(stored.data);
+      if (!alive) { doc.destroy(); return; }
+      content = stored;
+      pdfContents(doc).then((list) => { chapters = list; }).catch(() => {});
+    } else {
+      content = stored;
+      chapters = chaptersOf(stored.pages);
+    }
+    shell.classList.toggle('pdf', stored.kind === 'pdf');
+    turnedAt = Date.now();
+    await draw();
+  };
+
+  progress();
   load().catch((e) => { console.error(e); leaf.replaceChildren(h('p', {}, `Couldn’t open this book. ${e.message}`)); });
-  return () => { alive = false; doc?.destroy(); };
+  return () => { alive = false; document.removeEventListener('keydown', keys); doc?.destroy(); };
 }

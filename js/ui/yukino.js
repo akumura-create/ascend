@@ -23,7 +23,7 @@ export function avatar(size = 40) {
   s.setAttribute('viewBox', '0 0 64 64');
   s.setAttribute('width', size); s.setAttribute('height', size);
   s.setAttribute('class', 'yavatar');
-  s.innerHTML = '<circle cx="32" cy="32" r="32" fill="#1b1b1f"/><path d="M13 62C12 40 14 12 32 12s20 28 19 50z" fill="#08080a"/><ellipse cx="32" cy="31" rx="11" ry="13" fill="#f3ddd2"/><path d="M20 30c0-12 6-17 12-17s12 5 12 17c-6-2-10-7-11-11-2 5-7 9-13 11z" fill="#08080a"/><path d="M24 31q3-2 5 0M35 31q3-2 5 0" stroke="#3b4a8a" stroke-width="1.8" fill="none" stroke-linecap="round"/><path d="M29 39q3 1 6 0" stroke="#a85a64" stroke-width="1.4" fill="none" stroke-linecap="round"/><path d="M44 20l7-4-1 8-6-1z" fill="#22d3ee"/><path d="M18 62c2-10 8-14 14-14s12 4 14 14z" fill="#3a3a42"/>';
+  s.innerHTML = '<circle cx="32" cy="32" r="32" fill="#1b1b1f"/><path d="M13 62C12 40 14 12 32 12s20 28 19 50z" fill="#08080a"/><ellipse cx="32" cy="31" rx="11" ry="13" fill="#f3ddd2"/><path d="M20 30c0-12 6-17 12-17s12 5 12 17c-6-2-10-7-11-11-2 5-7 9-13 11z" fill="#08080a"/><path d="M24 31q3-2 5 0M35 31q3-2 5 0" stroke="#3b4a8a" stroke-width="1.8" fill="none" stroke-linecap="round"/><path d="M29 39q3 1 6 0" stroke="#a85a64" stroke-width="1.4" fill="none" stroke-linecap="round"/><path d="M44 20l7-4-1 8-6-1z" fill="#ab9ffa"/><path d="M18 62c2-10 8-14 14-14s12 4 14 14z" fill="#3a3a42"/>';
   return s;
 }
 

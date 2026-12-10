@@ -22,6 +22,7 @@ import { assistantName, nowMin } from './forms.js';
 import { core } from './hud.js';
 import { greetingFor } from './greeting.js';
 import { briefCard } from './news.js';
+import { weatherCard } from './weather.js';
 
 let shownQuote = null;
 let shownFor = null;
@@ -56,6 +57,7 @@ export function render(root, ctx) {
       h('div', { class: 'facts' }, h('span', { class: 'pill' }, `Rank ${rank}`), h('span', { class: 'pill' }, streak === 1 ? '1-day streak' : `${streak}-day streak`), h('span', { class: 'pill num' }, `${lv.needed - lv.into} XP to level ${lv.level + 1}`)))));
 
   root.append(command(ctx));
+  root.append(weatherCard(ctx));
   root.append(briefCard(ctx));
 
   if (wd === 6) root.append(sundayReport(ctx));
@@ -74,8 +76,8 @@ export function render(root, ctx) {
   root.append(qcard);
 
   // Stats
-  const tile = (k, label, v) => h('div', { class: 'stat' }, h('span', { class: 'kanji' }, k), h('b', { class: 'num' }, v), h('span', { class: 'small' }, label));
-  root.append(h('div', { class: 'stats' }, tile('力', 'STR', st.str), tile('忍', 'END', st.end), tile('気', 'VIT', st.vit), tile('律', 'DIS', st.dis)));
+  const tile = (label, v) => h('div', { class: 'stat' }, h('b', { class: 'num' }, v), h('span', { class: 'small' }, label));
+  root.append(h('div', { class: 'stats' }, tile('Strength', st.str), tile('Endurance', st.end), tile('Vitality', st.vit), tile('Discipline', st.dis)));
 
   // Quests
   root.append(h('div', { class: 'sechead' }, h('h3', {}, 'Quests'), h('span', { class: 'row' }, h('span', { class: 'sub num' }, `${doneCount} of ${qs.length}`), h('button', { class: 'btn sm', onClick: () => openQuestEditor(ctx) }, 'Edit'))));

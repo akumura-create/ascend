@@ -10,7 +10,7 @@ export const coreOffset = (fraction) => CORE_LEN * (1 - Math.max(0.03, Math.min(
 export function core(fraction, big, small, { draw = false } = {}) {
   const id = `core${++n}`;
   const off = coreOffset(fraction);
-  const svg = `<svg viewBox="0 0 200 200" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b5cf6"/><stop offset="1" stop-color="#22d3ee"/></linearGradient></defs>
+  const svg = `<svg viewBox="0 0 200 200" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b7bf4"/><stop offset="1" stop-color="#ab9ffa"/></linearGradient></defs>
     <circle class="halo" cx="100" cy="100" r="98"/><circle class="ticks" cx="100" cy="100" r="91"/><circle class="seg" cx="100" cy="100" r="82"/><circle class="seg2" cx="100" cy="100" r="76"/>
     <circle class="track" cx="100" cy="100" r="${R}"/><circle class="val" cx="100" cy="100" r="${R}" stroke="url(#${id})" stroke-dasharray="${CORE_LEN}"
       ${draw ? `style="--off:${off};--len:${CORE_LEN}"` : `stroke-dashoffset="${off}"`}/></svg>`;

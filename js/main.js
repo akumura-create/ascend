@@ -32,14 +32,16 @@ import { checkReminders } from './ui/reminders.js';
 import * as brief from './ui/news.js';
 import * as music from './ui/spotify.js';
 import * as reader from './ui/reader.js';
+import * as cindy from './ui/cindy.js';
+import { greetingWeather } from './ui/weather.js';
 import { questsFor, displayStreak } from './core/quests.js';
 import { buildDay, dayStatus, clock, toHHMM } from './core/schedule.js';
 import { nowMin } from './ui/forms.js';
 import { maybeAlert } from './ui/system.js';
 
-const SCREENS = { today, train, bag, todo, progress, settings, schedule, notes, reading, goals, research, more, yukino, quests, analytics, reflect, focus, brief, music, reader };
+const SCREENS = { today, train, bag, todo, progress, settings, schedule, notes, reading, goals, research, more, yukino, quests, analytics, reflect, focus, brief, music, reader, cindy };
 const TABS = [['today', 'home', 'Dashboard'], ['schedule', 'clock', 'Schedule'], ['quests', 'quest', 'Quests'], ['train', 'train', 'Train'], ['more', 'grid', 'More']];
-const TAB_OF = { bag: 'train', settings: 'more', progress: 'more', todo: 'more', notes: 'more', reading: 'more', goals: 'more', research: 'more', yukino: 'more', analytics: 'more', reflect: 'more', focus: 'more', brief: 'today', music: 'more', reader: 'more' };
+const TAB_OF = { bag: 'train', settings: 'more', progress: 'more', todo: 'more', notes: 'more', reading: 'more', goals: 'more', research: 'more', yukino: 'more', analytics: 'more', reflect: 'more', focus: 'more', brief: 'today', music: 'more', reader: 'more', cindy: 'train' };
 
 const query = new URLSearchParams(location.search);
 const todayKey = () => query.get('today') || dayKey(new Date());
@@ -92,9 +94,9 @@ function render() {
   try { cleanup?.(); } catch { /* ignore */ }
   cleanup = null;
   const root = document.getElementById('app');
-  document.body.classList.toggle('library', current() === 'reading' || current() === 'reader');
+  document.body.classList.toggle('reading-mode', current() === 'reader');
   root.replaceChildren();
-  try { renderScreen(root); companion.mount(ctx, ['reader', 'schedule', 'train'].includes(current()) ? 'yukino' : current()); } catch (e) { safeMode(root, e); }
+  try { renderScreen(root); companion.mount(ctx, ['reader', 'schedule', 'train', 'cindy'].includes(current()) ? 'yukino' : current()); } catch (e) { safeMode(root, e); }
 }
 
 // If saved data ever breaks a screen, never show a blank app: offer export and import instead.
@@ -146,7 +148,8 @@ export async function greet(force = false) {
   if (!state.profile || (!force && greetedRecently())) return;
   sessionStorage.setItem('ascend.greeted', String(Date.now()));
   const lv = levelFromXp(totalXp(state));
-  await playGreeting({ lines: bootLines(), name: state.profile.name || 'Reon', level: lv.level, levelFraction: lv.into / lv.needed, quote: quoteOfDay(todayKey()) });
+  const weather = await greetingWeather(state).catch(() => null);
+  await playGreeting({ weather, lines: bootLines(), name: state.profile.name || 'Reon', level: lv.level, levelFraction: lv.into / lv.needed, quote: quoteOfDay(todayKey()) });
 }
 ctx.greet = greet;
 

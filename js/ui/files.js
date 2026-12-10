@@ -25,4 +25,6 @@ async function run(mode, fn) {
 
 export const putFile = (id, value) => run('readwrite', (s) => s.put(value, id));
 export const getFile = (id) => run('readonly', (s) => s.get(id));
-export const deleteFile = (id) => run('readwrite', (s) => s.delete(id)).catch(() => {});
+export const getCover = (id) => run('readonly', (s) => s.get(`cover:${id}`)).catch(() => null);
+export const putCover = (id, url) => run('readwrite', (s) => s.put(url, `cover:${id}`)).catch(() => {});
+export const deleteFile = (id) => Promise.all([id, `cover:${id}`].map((key) => run('readwrite', (s) => s.delete(key)).catch(() => {})));
