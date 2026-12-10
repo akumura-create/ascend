@@ -18,12 +18,24 @@ Reon's personal level-up training app: a home-screen web app for iPhone. Your da
 
 ## What is inside
 
-- **Dashboard**: what is on now, priorities, quests, habits, System challenge.
-- **Schedule**: your events (once or weekly, with reminders) plus a suggested day around them.
+- **Dashboard**: level ring, what is on now, priorities, quests, habits, and the top of today's news.
+- **Daily Brief**: important world news from Wikipedia's Current events. Needs internet; the last copy is kept.
+- **Schedule**: your events plus a suggested day around them. Drag a block by its dots to change the time, or onto a day to move it. Drag tasks onto the day.
 - **Quests**: your own quests with difficulty, XP, deadlines, recurrence, history and milestones.
-- **Train**: lifting, and a configurable boxing timer with PUSH MODE.
+- **Train**: week strip, muscle map, lift history, live workout screen, and a boxing timer with PUSH MODE.
+- **Reading Room**: import a PDF or EPUB. Set pages per day or a finish-by date, and a session opens at today's pages. Imported files stay on the phone and are not in the backup file.
+- **Music**: a Spotify remote (see below).
 - **Assistant** (tap your warrior): rename it in Settings. Without an API key it only runs commands and data reports. With your own Groq or Anthropic key it converses and can add tasks, notes, events, quests, goals and flashcards.
-- **More**: Notes, Reading Room, Analytics, Daily Reflection, Focus, Goals & Skills, To-Do, Progress, Research, Settings.
+- **More**: Notes, Analytics, Daily Reflection, Focus, Goals & Skills, To-Do, Progress, Research, Settings.
+
+## Spotify controls (optional, needs Premium)
+
+1. Open **More → Music**. It shows the exact address to register.
+2. On developer.spotify.com/dashboard, create an app, add that address under **Redirect URIs**, tick **Web API** and save.
+3. Copy the **Client ID**, paste it into the app and tap **Connect Spotify**. No secret is needed.
+4. If sign-in ends up in Safari, copy that page's address and paste it into the box on the Music screen.
+
+It controls whatever is playing in the Spotify app, so start a song there first.
 
 ## Updating the app
 

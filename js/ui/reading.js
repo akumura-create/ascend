@@ -5,6 +5,9 @@ import { STATUSES, goalMinutes, readOn, bookProgress, turnTo, addRead, readingSt
 import { GRADES, newCard, review, dueCards, cardsFromText } from '../core/cards.js';
 import { addDays } from '../core/dates.js';
 import { generateCards, hasKey } from './yukino.js';
+import { readBook, newBook } from './import.js';
+import { deleteFile } from './files.js';
+import { todayPlan, daysToFinish, perDay } from '../core/pages.js';
 
 let view = 'shelf';
 
@@ -23,7 +26,7 @@ function editBook(ctx, book = null) {
   formSheet(book ? 'Edit entry' : 'Add to the shelf', stack(type, title, author, category, url, h('div', { class: 'row' }, field('Pages', pages), field('On page', page)), status, field('Summary', summary), field('Quotations', quotes), field('Annotations', notes)), {
     onSave: () => {
       if (!title.value.trim()) { title.focus(); return false; }
-      const total = Math.max(0, Math.floor(Number(pages.value) || 0));
+      const total = book?.file ? book.pages : Math.max(0, Math.floor(Number(pages.value) || 0));
       const base = { ...(book || { id: uid(), added: ctx.today, page: 0 }), type: type.value, title: title.value.trim(), author: author.value.trim(), category: category.value.trim(), url: url.value.trim(), pages: total, summary: summary.value, quotes: quotes.value, thoughts: notes.value };
       const turned = turnTo(base, Number(page.value) || 0);
       const next = { ...turned.book, status: status.value, finished: status.value === 'done' ? book?.finished || ctx.today : null };
@@ -34,7 +37,7 @@ function editBook(ctx, book = null) {
       });
       return true;
     },
-    onDelete: book ? () => ctx.update((s) => { s.books = s.books.filter((b) => b.id !== book.id); }) : null,
+    onDelete: book ? () => { deleteFile(book.id); ctx.update((s) => { s.books = s.books.filter((b) => b.id !== book.id); }); } : null,
     deleteLabel: 'Remove entry',
   });
 }
@@ -56,14 +59,68 @@ async function makeCards(ctx, book, button) {
 }
 
 function bookSheet(ctx, book) {
+  const read = book.file ? h('button', { class: 'btn primary block', type: 'button', onClick: () => { close(); ctx.go('reader', { id: book.id }); } }, 'Open the book') : null;
   const mk = h('button', { class: 'btn block', type: 'button' }, 'Make flashcards');
   mk.addEventListener('click', () => makeCards(ctx, book, mk));
   const part = (label, text) => (text ? h('div', {}, h('div', { class: 'eyebrow' }, label), h('div', { class: 'pre' }, text)) : null);
   const close = sheet(book.title, stack(
     h('div', { class: 'sub' }, [book.author, book.category, book.type === 'article' ? 'Article' : null].filter(Boolean).join(' · ') || 'No author'),
     book.url && /^https?:\/\//i.test(book.url) ? h('a', { class: 'link', href: book.url, target: '_blank', rel: 'noopener' }, 'Open link') : null,
-    part('Summary', book.summary), part('Quotations', book.quotes), part('Annotations', book.thoughts),
+    read, part('Summary', book.summary), part('Quotations', book.quotes), part('Annotations', book.thoughts),
     mk, h('button', { class: 'btn primary block', type: 'button', onClick: () => { close(); editBook(ctx, ctx.state.books.find((b) => b.id === book.id)); } }, 'Edit')));
+}
+
+// How fast to get through an imported book: a fixed number of pages, or finish by a date.
+function planSheet(ctx, book) {
+  const mode = select([['pages', 'A set number of pages a day'], ['date', 'Finish by a date']], book.plan?.by ? 'date' : 'pages');
+  const pages = input(book.plan?.perDay || perDay(book, ctx.today), { type: 'number', inputmode: 'numeric', min: 1 });
+  const by = input(book.plan?.by || addDays(ctx.today, 14), { type: 'date', min: ctx.today });
+  const a = field('Pages a day', pages), b = field('Finish by', by);
+  const sync = () => { a.classList.toggle('hidden', mode.value !== 'pages'); b.classList.toggle('hidden', mode.value !== 'date'); };
+  mode.addEventListener('change', sync);
+  sync();
+  formSheet('Daily reading', stack(mode, a, b), { onSave: () => {
+    const n = Math.max(1, Math.min(500, Math.round(Number(pages.value) || 0)));
+    if (mode.value === 'date' && !by.value) return false;
+    ctx.update((s) => { s.books.find((x) => x.id === book.id).plan = mode.value === 'date' ? { by: by.value } : { perDay: n }; });
+    return true;
+  } });
+}
+
+function importButton(ctx) {
+  const file = h('input', { type: 'file', accept: '.pdf,.epub,application/pdf,application/epub+zip', class: 'hidden' });
+  const button = h('button', { class: 'btn primary block', onClick: () => file.click() }, 'Import a PDF or EPUB');
+  file.addEventListener('change', async () => {
+    const chosen = file.files?.[0];
+    file.value = '';
+    if (!chosen) return;
+    button.disabled = true; button.textContent = 'Reading the file…';
+    const id = uid();
+    try {
+      const meta = await readBook(id, chosen);
+      ctx.update((s) => { s.books.push(newBook(id, meta, ctx.today)); });
+      navigator.storage?.persist?.();
+      ctx.moment('banner', 'Added to your shelf', meta.title, { icon: '✓' });
+    } catch (e) {
+      button.disabled = false; button.textContent = 'Import a PDF or EPUB';
+      ctx.moment('banner', 'Couldn’t import', e.message, { icon: '!', red: true, ms: 6000 });
+    }
+  });
+  return h('div', {}, button, file);
+}
+
+// The next reading session, front and centre.
+function todayCards(ctx) {
+  return ctx.state.books.filter((b) => b.file && b.status === 'reading').map((b) => {
+    const plan = todayPlan(b, ctx.today);
+    const days = daysToFinish(b, ctx.today);
+    return h('div', { class: 'card stack' },
+      h('div', {}, h('div', { class: 'eyebrow' }, plan.done ? 'Done for today' : 'Today’s pages'), h('b', { class: 'big' }, b.title),
+        h('div', { class: 'sub' }, plan.done ? `Read ${plan.count} of ${plan.count}. ${days} days left at this pace.` : `Pages ${plan.from + 1} to ${plan.to}, ${plan.left} to go. Finishes in ${days} days.`)),
+      h('span', { class: 'pbar' }, h('i', { style: { width: `${bookProgress(b) * 100}%` } })),
+      h('div', { class: 'row' }, h('button', { class: 'btn primary', style: { flex: 2 }, onClick: () => ctx.go('reader', { id: b.id }) }, plan.done ? 'Read more' : 'Start session'),
+        h('button', { class: 'btn', style: { flex: 1 }, onClick: () => planSheet(ctx, b) }, 'Pace')));
+  });
 }
 
 function logSession(ctx, minutes) {
@@ -139,6 +196,8 @@ export function render(root, ctx) {
     tabs([['shelf', 'Shelf'], ['cards', `Cards (${dueCards(state.flashcards, today).length})`], ['stats', 'Record']], view, (v) => { view = v; ctx.render(); }));
   if (view === 'cards') { cardsView(wrap, ctx); return undefined; }
   if (view === 'stats') { statsView(wrap, ctx); return undefined; }
+
+  wrap.append(...todayCards(ctx), importButton(ctx));
 
   const startedAt = state.readingTimer;
   const clockEl = h('div', { class: 'timer num' });

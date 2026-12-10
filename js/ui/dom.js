@@ -48,7 +48,7 @@ export function ring(size, stroke, fraction, color = null, track = 'rgba(255,255
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   s.setAttribute('viewBox', `0 0 ${size} ${size}`);
   s.setAttribute('width', size); s.setAttribute('height', size);
-  s.innerHTML = `<defs><linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#eb2330"/><stop offset="1" stop-color="#eb2330"/></linearGradient></defs><circle cx="${size / 2}" cy="${size / 2}" r="${r}" stroke="${track}" stroke-width="${stroke}" fill="none"/>
+  s.innerHTML = `<defs><linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b5cf6"/><stop offset="1" stop-color="#22d3ee"/></linearGradient></defs><circle cx="${size / 2}" cy="${size / 2}" r="${r}" stroke="${track}" stroke-width="${stroke}" fill="none"/>
     <circle cx="${size / 2}" cy="${size / 2}" r="${r}" stroke="${color || `url(#${gid})`}" stroke-width="${stroke}" fill="none" stroke-linecap="round"
       stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - f)}" style="transition: stroke-dashoffset .3s"/>`;
   return s;

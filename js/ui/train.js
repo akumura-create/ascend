@@ -1,9 +1,11 @@
 // Train: today's session, set logging, rest timer, warm-ups, plates, Episodes and the finish flow.
-import { h, sheet, uid, icon } from './dom.js';
+import { h, sheet, uid, icon, shortDate } from './dom.js';
 import { plateField } from './plates.js';
-import { SESSIONS, SCHEDULE, LIFT_SESSIONS, MOTTO } from '../core/program.js';
+import { bodyMap } from './bodymap.js';
+import { muscleSets, sessionEntries, estimateMinutes, topMuscles, weekTotals, bestE1rm, volume, MUSCLE_NAMES } from '../core/muscles.js';
+import { SESSIONS, SCHEDULE, LIFT_SESSIONS, MOTTO, MAIN_LIFTS, findExercise } from '../core/program.js';
 import { suggestNext, isRecord, warmups, deloadSets, techniqueName } from '../core/progression.js';
-import { programWeek, isDeloadWeek, arcFor, episodeNumber, weekdayIndex, addDays, daysBetween } from '../core/dates.js';
+import { programWeek, isDeloadWeek, arcFor, episodeNumber, weekdayIndex, addDays, daysBetween, mondayOf } from '../core/dates.js';
 import { restTimer, remainingMs, restSecondsFor, fmt } from '../core/timer.js';
 import { totalXp, finishedWorkouts, recordsIn, isLimitBreak, previousSets, setsFor, liftGain, rankFromProgress, progressFacts, RANKS, liftHistory } from '../core/xp.js';
 import { quoteByTag, EPISODE_TITLES } from '../core/quotes.js';
@@ -12,6 +14,7 @@ import * as sound from './sound.js';
 
 let summary = null;
 let pickedSession = null;
+let mapMode = 'session';
 
 export const activeWorkout = (state) => state.workouts.find((w) => !w.finished);
 
@@ -74,51 +77,117 @@ export function render(root, ctx) {
   return w ? renderActive(root, ctx, w) : renderOverview(root, ctx);
 }
 
+const WEEK_LABEL = { upperA: 'Up A', lowerA: 'Low A', upperB: 'Up B', lowerB: 'Low B', bag: 'Bag', bagWalk: 'Bag+', rest: 'Rest' };
+const DAY_LETTERS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+function sparkline(values, cls = '') {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  s.setAttribute('viewBox', '0 0 100 30');
+  s.setAttribute('preserveAspectRatio', 'none');
+  if (cls) s.setAttribute('class', cls);
+  const v = values.length === 1 ? [values[0], values[0]] : values;
+  const lo = Math.min(...v), span = Math.max(...v) - lo;
+  s.innerHTML = v.length ? `<polyline points="${v.map((x, i) => `${(i / (v.length - 1)) * 100},${span ? 28 - ((x - lo) / span) * 26 : 15}`).join(' ')}"/>` : '';
+  return s;
+}
+
+const e1rmHistory = (state, exId) => finishedWorkouts(state).map((w) => ({ key: w.key, sets: setsFor(w, exId) }))
+  .filter((x) => x.sets.length).map((x) => ({ ...x, best: bestE1rm(x.sets) }));
+
+const setLine = (sets) => {
+  const top = Math.max(...sets.map((s) => s.weight || 0));
+  return `${top ? `${top} lb` : 'BW'} × ${sets.map((s) => s.reps).join(', ')}`;
+};
+
+function historySheet(ctx, ex) {
+  const hist = e1rmHistory(ctx.state, ex.id);
+  const weighted = hist.filter((x) => x.best > 0);
+  const muscles = muscleSets([{ exId: ex.id, sets: 1 }]);
+  sheet(ex.name, h('div', { class: 'stack' },
+    bodyMap(muscles),
+    h('div', { class: 'sub', style: { textAlign: 'center' } }, topMuscles(muscles, 5).join(', ')),
+    weighted.length ? h('div', {}, h('div', { class: 'sub' }, `Estimated one-rep max: ${weighted.at(-1).best} lb (best ${Math.max(...weighted.map((x) => x.best))} lb)`), sparkline(weighted.map((x) => x.best), 'spark')) : null,
+    hist.length ? h('div', { class: 'group' }, hist.slice(-8).reverse().map((x) => h('div', { class: 'item' }, h('span', {}, shortDate(x.key)), h('span', { class: 'v' }, setLine(x.sets))))) : h('div', { class: 'sub' }, 'No sets logged yet. Your history and strength chart build up here.')));
+}
+
 function renderOverview(root, ctx) {
   const { state, today } = ctx;
   const { week, deload, arc } = weekInfo(state, today);
   const scheduled = SCHEDULE[weekdayIndex(today)];
   const sid = pickedSession || scheduled;
   const session = SESSIONS[sid];
+  const monday = mondayOf(today);
+  const weekDone = finishedWorkouts(state).filter((w) => w.key >= monday && w.key <= addDays(monday, 6));
+  const pick = (id) => { pickedSession = id === scheduled ? null : id; summary = null; mapMode = 'session'; ctx.render(); };
 
-  root.append(h('div', {},
-    h('div', { class: 'eyebrow' }, `Week ${week} · Arc ${arc.n}: ${arc.title}`),
-    h('div', { class: 'head' }, h('div', { class: 'title' }, session.name), deload ? h('span', { class: 'pill red' }, 'Deload week') : null),
-    h('div', { class: 'sub', style: { marginTop: '4px' } }, session.focus)));
+  root.append(h('div', {}, h('div', { class: 'eyebrow' }, `Week ${week}, arc ${arc.n}: ${arc.title}`), h('div', { class: 'head' }, h('div', { class: 'title' }, 'Training'), deload ? h('span', { class: 'pill red' }, 'Deload week') : null)));
+
+  root.append(h('div', { class: 'weekstrip' }, SCHEDULE.map((id, i) => {
+    const key = addDays(monday, i);
+    const done = trainedOn(key, state);
+    return h('button', { class: [done ? 'done' : '', key === today ? 'today' : '', id === sid ? 'sel' : ''].join(' '), onClick: () => pick(id) },
+      h('span', {}, DAY_LETTERS[i]), h('b', {}, done ? '✓' : WEEK_LABEL[id]));
+  })));
 
   if (summary) root.append(summaryCard(ctx));
-  else if (trainedOn(today, state) && sid === scheduled) {
-    root.append(h('div', { class: 'card' }, h('b', {}, 'Done for today ✓'), h('div', { class: 'sub' }, 'Your shadow is a little further behind. Rest well.')));
-  }
 
-  // Session picker
-  const picks = [...new Set([scheduled, ...LIFT_SESSIONS, 'bag'])];
-  root.append(h('div', { class: 'row wrap' }, picks.map((id) => h('button', {
-    class: 'btn sm' + (id === sid ? ' primary' : ''),
-    onClick: () => { pickedSession = id === scheduled ? null : id; summary = null; ctx.render(); },
-  }, id === scheduled ? `Today · ${SESSIONS[id].name}` : SESSIONS[id].name))));
+  const start = (id) => { startWorkout(ctx, id); if (id === 'bag' || id === 'bagWalk') ctx.go('bag'); else ctx.render(); };
+  const doneToday = trainedOn(today, state) && sid === scheduled;
 
   if (sid === 'rest') {
-    root.append(h('div', { class: 'card quote' }, h('div', {}, 'Rest is part of the program. Walk if you like, stretch, sleep early.'), h('span', { class: 'by' }, MOTTO)));
-    return;
-  }
-  if (sid === 'bag' || sid === 'bagWalk') {
-    root.append(h('div', { class: 'group' },
-      h('div', { class: 'item' }, h('span', {}, 'Heavy bag'), h('span', { class: 'v' }, '6–8 × 3 min · 1 min rest')),
-      h('div', { class: 'item' }, h('span', {}, 'All-out bursts'), h('span', { class: 'v' }, 'last 25 s of each round')),
-      sid === 'bagWalk' ? h('div', { class: 'item' }, h('span', {}, 'Incline walk'), h('span', { class: 'v' }, '30 min · 10–12%')) : null),
-      h('button', { class: 'btn primary block', onClick: () => { startWorkout(ctx, sid); ctx.go('bag'); } }, 'Start bag rounds'));
-    return;
+    root.append(h('div', { class: 'card hero-train' }, h('div', {}, h('div', { class: 'eyebrow' }, 'Recover'), h('h2', {}, session.name)),
+      h('div', { class: 'quote' }, 'Rest is part of the program. Walk if you like, stretch, sleep early.', h('span', { class: 'by' }, MOTTO))));
+  } else if (sid === 'bag' || sid === 'bagWalk') {
+    root.append(h('div', { class: 'card hero-train' }, h('div', {}, h('div', { class: 'eyebrow' }, doneToday ? 'Done for today' : sid === scheduled ? 'Today' : 'Pick'), h('h2', {}, session.name)),
+      h('div', { class: 'facts3' }, h('div', {}, h('b', {}, '8 × 3'), h('span', {}, 'minute rounds')), h('div', {}, h('b', {}, '1:00'), h('span', {}, 'rest')), h('div', {}, h('b', {}, sid === 'bagWalk' ? '30' : '25'), h('span', {}, sid === 'bagWalk' ? 'minute walk after' : 'second final burst'))),
+      h('button', { class: 'btn primary block', onClick: () => start(sid) }, 'Start bag rounds')));
+  } else {
+    const planned = muscleSets(sessionEntries(sid, deload));
+    root.append(h('div', { class: 'card hero-train' },
+      h('div', {}, h('div', { class: 'eyebrow' }, doneToday ? 'Done for today' : sid === scheduled ? 'Today' : 'Pick'), h('h2', {}, session.name), h('div', { class: 'sub' }, `${session.focus}: ${topMuscles(planned, 4).join(', ').toLowerCase()}`)),
+      bodyMap(planned),
+      h('div', { class: 'facts3' },
+        h('div', {}, h('b', { class: 'num' }, session.exercises.length), h('span', {}, 'exercises')),
+        h('div', {}, h('b', { class: 'num' }, sessionEntries(sid, deload).reduce((a, x) => a + x.sets, 0)), h('span', {}, 'sets')),
+        h('div', {}, h('b', { class: 'num' }, `~${estimateMinutes(sid, deload)}`), h('span', {}, 'minutes'))),
+      h('button', { class: 'btn primary block', onClick: () => start(sid) }, `Start ${session.name}`)));
+
+    root.append(h('div', { class: 'sechead' }, h('h3', {}, 'Exercises'), h('span', { class: 'sub' }, 'Tap for history')));
+    root.append(h('div', { class: 'group' }, session.exercises.map((ex, i) => {
+      const tech = ex.mainLift ? techniqueName(ex.id, liftGain(state, ex.id)) : null;
+      const sets = deload ? deloadSets(ex.sets) : ex.sets;
+      const last = e1rmHistory(state, ex.id).at(-1);
+      return h('button', { class: 'exrow', onClick: () => historySheet(ctx, ex) },
+        h('span', { class: 'n' }, i + 1),
+        h('span', { class: 'grow' }, h('b', {}, ex.name), h('small', {}, last ? `Last: ${setLine(last.sets)}` : tech || topMuscles(muscleSets([{ exId: ex.id, sets: 1 }]), 2).join(', '))),
+        h('span', { class: 'v' }, `${sets} × ${repLabel(ex)}`));
+    })));
   }
 
-  root.append(h('div', { class: 'group' }, session.exercises.map((ex) => {
-    const tech = ex.mainLift ? techniqueName(ex.id, liftGain(state, ex.id)) : null;
-    const sets = deload ? deloadSets(ex.sets) : ex.sets;
-    return h('div', { class: 'item' },
-      h('span', {}, h('span', { class: 't' }, ex.name), tech ? h('span', { class: 'meta red' }, tech) : null),
-      h('span', { class: 'v num' }, `${sets} × ${repLabel(ex)}`));
-  })));
-  root.append(h('button', { class: 'btn primary block', onClick: () => { startWorkout(ctx, sid); ctx.render(); } }, 'Start'));
+  // This week
+  const totals = weekTotals(weekDone);
+  const recs = weekDone.reduce((a, w) => a + recordsIn(state, w).length, 0);
+  root.append(h('div', { class: 'sechead' }, h('h3', {}, 'This week')));
+  root.append(h('div', { class: 'card stack' },
+    h('div', { class: 'facts3' },
+      h('div', {}, h('b', { class: 'num' }, `${totals.sessions}/6`), h('span', {}, 'sessions')),
+      h('div', {}, h('b', { class: 'num' }, totals.volume >= 1000 ? `${(totals.volume / 1000).toFixed(1)}k` : totals.volume), h('span', {}, 'lb lifted')),
+      h('div', {}, h('b', { class: 'num' }, recs), h('span', {}, 'new records'))),
+    totals.sets ? bodyMap(totals.muscles) : null,
+    totals.sets
+      ? h('div', { class: 'mapkey' }, Object.entries(totals.muscles).filter(([k]) => MUSCLE_NAMES[k]).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => h('span', { class: 'pill' }, `${MUSCLE_NAMES[k]} ${Math.round(v)}`)))
+      : h('div', { class: 'sub', style: { textAlign: 'center' } }, 'Log a set and the muscles you trained light up here.')));
+
+  // Main lifts
+  const lifts = MAIN_LIFTS.map((id) => ({ ex: findExercise(id), hist: e1rmHistory(state, id) }));
+  root.append(h('div', { class: 'sechead' }, h('h3', {}, 'Main lifts'), h('span', { class: 'sub' }, 'Estimated max')));
+  root.append(h('div', { class: 'group' }, lifts.map(({ ex, hist }) => h('button', { class: 'lift', onClick: () => historySheet(ctx, ex) },
+    h('span', {}, ex.name), sparkline(hist.slice(-10).map((x) => x.best)),
+    h('span', { class: 'v num' }, hist.length ? `${hist.at(-1).best} lb` : 'none yet')))));
+
+  root.append(h('div', { class: 'sechead' }, h('h3', {}, 'All sessions')));
+  root.append(h('div', { class: 'sessions' }, [...LIFT_SESSIONS, 'bag', 'bagWalk'].map((id) => h('button', { class: 'card', onClick: () => { pick(id); window.scrollTo({ top: 0, behavior: 'smooth' }); } },
+    h('b', {}, SESSIONS[id].name), h('small', {}, SESSIONS[id].focus), h('small', {}, estimateMinutes(id) ? `~${estimateMinutes(id)} min` : 'Timer')))));
   root.append(h('div', { class: 'sub', style: { textAlign: 'center' } }, MOTTO));
 }
 
@@ -152,6 +221,19 @@ function renderActive(root, ctx, w) {
       h('button', { class: 'btn sm', onClick: () => confirmQuit(ctx, w) }, 'End')),
     h('div', { class: 'title' }, ex.name),
     tech ? h('div', { class: 'technique' }, tech) : null));
+
+  const planned = session.exercises.reduce((a, e) => a + (w.deload ? deloadSets(e.sets) : e.sets), 0);
+  const clockEl = h('b', { class: 'num' });
+  const tickClock = () => { const s = Math.max(0, Math.floor((Date.now() - w.startedAt) / 1000)); clockEl.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+  tickClock();
+  const clockIv = setInterval(tickClock, 1000);
+  root.append(h('div', { class: 'card stack' },
+    h('div', { class: 'livebar' },
+      h('div', { class: 'grow' }, clockEl, h('span', {}, 'time')),
+      h('div', { class: 'grow' }, h('b', { class: 'num' }, `${w.sets.length}/${planned}`), h('span', {}, 'sets')),
+      h('div', { class: 'grow' }, h('b', { class: 'num' }, volume(w.sets).toLocaleString()), h('span', {}, 'lb lifted')),
+      bodyMap(muscleSets([{ exId: ex.id, sets: 1 }]), { mini: true })),
+    h('div', { class: 'pbar' }, h('i', { style: { width: `${Math.min(100, (w.sets.length / planned) * 100)}%` } }))));
 
   root.append(h('div', { class: 'exnav' }, exs.map((e, i) => h('button', {
     class: i === cur ? 'cur' : setsFor(w, e.id).length >= (w.deload ? deloadSets(e.sets) : e.sets) ? 'done' : '',
@@ -219,7 +301,8 @@ function renderActive(root, ctx, w) {
     root.append(h('div', { class: 'group' }, exs.slice(cur + 1, cur + 4).map((e) => h('div', { class: 'item' }, h('span', {}, e.name), h('span', { class: 'v' }, `${w.deload ? deloadSets(e.sets) : e.sets} × ${repLabel(e)}`)))));
   }
 
-  return restBar(ctx, w);
+  const stopRest = restBar(ctx, w);
+  return () => { clearInterval(clockIv); stopRest?.(); };
 }
 
 function logSet(ctx, w, ex, set) {

@@ -1,5 +1,6 @@
-// Opening greeting: level ring draws, "Good evening, Reon", red line, quote of the day.
+// Opening greeting, as a system boot: grid and scan line, status lines from real data, the core spinning up, then the name.
 import { h } from './dom.js';
+import { core } from './hud.js';
 import * as sound from './sound.js';
 
 export function greetingFor(hour) {
@@ -9,20 +10,19 @@ export function greetingFor(hour) {
   return 'Good evening,';
 }
 
-export function playGreeting({ name, level, levelFraction, quote }) {
+export function playGreeting({ name, level, levelFraction, quote, lines = [] }) {
   return new Promise((resolve) => {
-    const r = 72, c = 2 * Math.PI * r;
-    const off = c * (1 - Math.max(0.04, levelFraction));
-    const ringSvg = `<svg viewBox="0 0 150 150"><circle cx="75" cy="75" r="${r}" stroke="#1c1c20"/><circle class="fg" cx="75" cy="75" r="${r}"
-      stroke-dasharray="${c}" stroke-dashoffset="${c}" style="--off:${off}"/></svg>`;
-    const letters = [...name].map((ch, i) => h('span', { style: { animationDelay: `${2.1 + i * 0.12}s` } }, ch));
-    const el = h('div', { class: 'greet' },
+    const letters = [...name].map((ch, i) => h('span', { style: { animationDelay: `${2.1 + i * 0.09}s` } }, ch === ' ' ? ' ' : ch));
+    const el = h('div', { class: 'greet', role: 'button', 'aria-label': 'Skip greeting' },
+      h('div', { class: 'grid' }),
+      h('div', { class: 'scan' }),
       h('div', { class: 'glow' }),
-      h('div', { class: 'gring', html: ringSvg }, h('div', { class: 'glvl' }, h('small', {}, 'LEVEL'), h('b', { class: 'num' }, level))),
+      h('div', { class: 'log' }, ['Ascend system online', ...lines].map((t, i) => h('div', { style: { animationDelay: `${0.25 + i * 0.32}s` } }, t))),
+      core(levelFraction, level, 'level', { draw: true }),
       h('div', { class: 'hello' }, greetingFor(new Date().getHours())),
       h('div', { class: 'name' }, letters),
       h('div', { class: 'line' }),
-      h('div', { class: 'gq' }, `“${quote.text}”`, h('i', {}, `— ${quote.by}`)));
+      h('div', { class: 'gq' }, `“${quote.text}”`, h('i', {}, quote.by)));
     let done = false;
     const end = () => {
       if (done) return; done = true;
@@ -31,6 +31,6 @@ export function playGreeting({ name, level, levelFraction, quote }) {
     };
     el.addEventListener('click', () => { sound.unlock(); end(); });
     document.body.append(el);
-    setTimeout(end, 5600);
+    setTimeout(end, 5800);
   });
 }

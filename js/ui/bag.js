@@ -5,6 +5,7 @@ import { bagPlan, phaseAt, elapsed, fmt } from '../core/timer.js';
 import { weekdayIndex } from '../core/dates.js';
 import { activeWorkout, startWorkout, finishWorkout } from './train.js';
 import * as sound from './sound.js';
+import * as spotify from './spotify.js';
 import { formSheet, field, input, check, stack } from './forms.js';
 
 export const PUSH_LINES = ['PUSH PAST YOUR LIMITS', 'NO EXCUSES', 'FINISH STRONG', 'ONE MORE ROUND', 'YOUR LIMIT IS A MOVING TARGET'];
@@ -48,6 +49,7 @@ export function render(root, ctx) {
 function renderSetup(root, ctx, w) {
   const c = bagCfg(ctx.state);
   const span = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  const music = spotify.connected() ? spotify.player() : null;
   root.append(h('div', {}, h('div', { class: 'eyebrow' }, 'Combat mode'), h('div', { class: 'title' }, 'Boxing Timer')),
     h('div', { class: 'card' }, h('b', { class: 'big num' }, `${c.rounds} × ${span(c.workSec)}`), h('div', { class: 'sub' }, `${span(c.restSec)} rest · ${c.push ? `push past your limits in the final ${c.pushSec} s` : 'push mode off'} · sound ${c.sound ? 'on' : 'off'}`)),
     h('button', { class: 'btn block', onClick: () => editBag(ctx) }, 'Timer settings'),
@@ -61,7 +63,9 @@ function renderSetup(root, ctx, w) {
     h('button', { class: 'btn block', onClick: () => {
       if (w) ctx.update((s) => { s.workouts = s.workouts.filter((x) => x.id !== w.id); });
       ctx.go('train');
-    } }, 'Back'));
+    } }, 'Back'),
+    music ? music.el : h('button', { class: 'btn block', onClick: () => ctx.go('music') }, 'Add Spotify controls'));
+  return music?.stop;
 }
 
 function renderRunning(root, ctx, w) {
@@ -98,6 +102,8 @@ function renderRunning(root, ctx, w) {
       h('button', { class: 'btn', style: { flex: 1 }, onClick: () => ctx.update((s) => { const x = s.workouts.find((y) => y.id === w.id); x.timer = null; }) }, 'Reset'),
       h('button', { class: 'btn', style: { flex: 1 }, onClick: () => endEarly(ctx, w) }, 'End session')),
     flash);
+  const music = spotify.connected() ? spotify.player() : null;
+  if (music) root.append(music.el);
 
   let lastSecond = -1, lastIndex = -1, lastBurst = false, raf = 0, wake = null;
   const live = () => ctx.state.workouts.find((x) => x.id === w.id)?.timer;
@@ -143,7 +149,7 @@ function renderRunning(root, ctx, w) {
       time.textContent = fmt(p.remainingMs);
       time.classList.toggle('burst', inBurst && !tm.pausedAt);
       roundTxt.textContent = `Round ${p.round} of ${tm.rounds}`;
-      ringBox.replaceChildren(ring(size, 12, frac, inBurst ? '#eb2330' : p.kind === 'work' ? '#f2f0ea' : '#7a7a80'));
+      ringBox.replaceChildren(ring(size, 12, frac, inBurst ? '#e879f9' : p.kind === 'work' ? '#8b5cf6' : '#22d3ee'));
       ringBox.firstChild.style.width = '100%'; ringBox.firstChild.style.height = '100%';
       segs.replaceChildren(...Array.from({ length: tm.rounds }, (_, i) => h('span', { class: i + 1 < p.round || (i + 1 === p.round && p.kind === 'rest') ? 'on' : i + 1 === p.round ? 'cur' : '' })));
       burst.textContent = p.kind === 'work' ? (inBurst ? 'Everything you have' : (cfg.push ? `Final push in ${fmt(p.burstInMs)}` : 'Work')) : 'Breathe. Shake it out.';
@@ -157,7 +163,7 @@ function renderRunning(root, ctx, w) {
   const onVis = () => { if (document.visibilityState === 'visible') { lock(); lastSecond = -1; } };
   lock();
   document.addEventListener('visibilitychange', onVis);
-  return () => { document.body.classList.remove('pushmode'); cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', onVis); wake?.release?.(); };
+  return () => { music?.stop(); document.body.classList.remove('pushmode'); cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', onVis); wake?.release?.(); };
 }
 
 function renderDone(root, ctx, w) {

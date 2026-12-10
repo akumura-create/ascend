@@ -1,5 +1,5 @@
 // Today: quote, level/rank/streak, stats, the six quests, Penalty Quest and the Sunday Report.
-import { h, ring, sheet, longPress, longDate } from './dom.js';
+import { h, sheet, longPress, longDate } from './dom.js';
 import { questsFor, dayComplete, displayStreak } from '../core/quests.js';
 import { totalXp, levelFromXp, stats, rankFromProgress, progressFacts, finishedWorkouts, recordsIn, setsFor } from '../core/xp.js';
 import { quoteOfDay, quoteByTag, randomQuote } from '../core/quotes.js';
@@ -19,6 +19,9 @@ import { snapshot } from '../core/insights.js';
 import { quickCapture } from './notes.js';
 import { send } from './yukino.js';
 import { assistantName, nowMin } from './forms.js';
+import { core } from './hud.js';
+import { greetingFor } from './greeting.js';
+import { briefCard } from './news.js';
 
 let shownQuote = null;
 let shownFor = null;
@@ -43,9 +46,17 @@ export function render(root, ctx) {
     if (!wasDone && dayComplete(today, ctx.state)) ctx.moment('banner', 'Daily quests complete', '+50 XP · streak secured', { icon: '✓' });
   };
 
-  root.append(h('div', {}, h('div', { class: 'eyebrow' }, longDate(today, wd)), h('div', { class: 'title' }, 'Dashboard')));
+  // Header: the core from the greeting, with where you stand.
+  const clockEl = h('span', {});
+  const tickClock = () => { clockEl.textContent = `${longDate(today, wd)}, ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`; };
+  tickClock();
+  const clockIv = setInterval(tickClock, 15000);
+  root.append(h('div', { class: 'hud' }, core(lv.into / lv.needed, lv.level, 'level'),
+    h('div', { class: 'grow' }, h('div', { class: 'when' }, clockEl), h('h1', {}, `${greetingFor(new Date().getHours())} ${state.profile.name || 'Reon'}`),
+      h('div', { class: 'facts' }, h('span', { class: 'pill' }, `Rank ${rank}`), h('span', { class: 'pill' }, streak === 1 ? '1-day streak' : `${streak}-day streak`), h('span', { class: 'pill num' }, `${lv.needed - lv.into} XP to level ${lv.level + 1}`)))));
 
   root.append(command(ctx));
+  root.append(briefCard(ctx));
 
   if (wd === 6) root.append(sundayReport(ctx));
 
@@ -61,14 +72,6 @@ export function render(root, ctx) {
   });
   qcard.addEventListener('click', () => { if (wasLong()) return; shownQuote = randomQuote(shownQuote); ctx.render(); });
   root.append(qcard);
-
-  // Hero
-  root.append(h('div', { class: 'card hero' },
-    h('div', { class: 'ring' }, ring(96, 8, lv.into / lv.needed), h('div', { class: 'c' }, h('span', { class: 'small' }, 'LEVEL'), h('b', { class: 'num' }, lv.level))),
-    h('div', { style: { display: 'flex', flexDirection: 'column', gap: '8px', alignItems: 'flex-start' } },
-      h('span', { class: 'pill' }, `Rank ${rank}`),
-      h('span', { class: 'sub num' }, `${lv.into} / ${lv.needed} XP`),
-      h('span', { class: 'pill' + (streak > 0 ? ' red' : '') }, streak === 1 ? '1-day streak' : `${streak}-day streak`))));
 
   // Stats
   const tile = (k, label, v) => h('div', { class: 'stat' }, h('span', { class: 'kanji' }, k), h('b', { class: 'num' }, v), h('span', { class: 'small' }, label));
@@ -93,6 +96,7 @@ export function render(root, ctx) {
   root.append(mine.length ? h('div', { class: 'group' }, mine.slice(0, 4).map((q) => missionRow(ctx, q))) : h('button', { class: 'card tap sub', onClick: () => ctx.go('quests') }, 'No quests of your own due. Create one.'));
   root.append(...systemSection(ctx));
   root.append(...habitsSection(ctx));
+  return () => clearInterval(clockIv);
 }
 
 // Where the day stands, what matters next, and quick ways in.

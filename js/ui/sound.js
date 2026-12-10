@@ -1,7 +1,14 @@
 // Sounds are synthesised with WebAudio, so there are no audio files to load.
 let ctx = null;
 
+// iOS otherwise gives a web app the audio session to itself, which pauses Spotify the moment a sound plays.
+// "ambient" lays our bells over whatever is already playing (and, like before, follows the ringer switch).
+export function shareAudio(nav = globalThis.navigator) {
+  try { if (nav?.audioSession) nav.audioSession.type = 'ambient'; } catch { /* older iOS: nothing to set */ }
+}
+
 export function unlock() {
+  shareAudio();
   try {
     ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
     if (ctx.state !== 'running') ctx.resume().catch(() => {}); // iOS also uses 'interrupted' after calls and locks

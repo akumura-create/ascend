@@ -29,11 +29,17 @@ import * as reflect from './ui/reflect.js';
 import * as focus from './ui/focus.js';
 import * as companion from './ui/companion.js';
 import { checkReminders } from './ui/reminders.js';
+import * as brief from './ui/news.js';
+import * as music from './ui/spotify.js';
+import * as reader from './ui/reader.js';
+import { questsFor, displayStreak } from './core/quests.js';
+import { buildDay, dayStatus, clock, toHHMM } from './core/schedule.js';
+import { nowMin } from './ui/forms.js';
 import { maybeAlert } from './ui/system.js';
 
-const SCREENS = { today, train, bag, todo, progress, settings, schedule, notes, reading, goals, research, more, yukino, quests, analytics, reflect, focus };
+const SCREENS = { today, train, bag, todo, progress, settings, schedule, notes, reading, goals, research, more, yukino, quests, analytics, reflect, focus, brief, music, reader };
 const TABS = [['today', 'home', 'Dashboard'], ['schedule', 'clock', 'Schedule'], ['quests', 'quest', 'Quests'], ['train', 'train', 'Train'], ['more', 'grid', 'More']];
-const TAB_OF = { bag: 'train', settings: 'more', progress: 'more', todo: 'more', notes: 'more', reading: 'more', goals: 'more', research: 'more', yukino: 'more', analytics: 'more', reflect: 'more', focus: 'more' };
+const TAB_OF = { bag: 'train', settings: 'more', progress: 'more', todo: 'more', notes: 'more', reading: 'more', goals: 'more', research: 'more', yukino: 'more', analytics: 'more', reflect: 'more', focus: 'more', brief: 'today', music: 'more', reader: 'more' };
 
 const query = new URLSearchParams(location.search);
 const todayKey = () => query.get('today') || dayKey(new Date());
@@ -86,9 +92,9 @@ function render() {
   try { cleanup?.(); } catch { /* ignore */ }
   cleanup = null;
   const root = document.getElementById('app');
-  document.body.classList.toggle('library', current() === 'reading');
+  document.body.classList.toggle('library', current() === 'reading' || current() === 'reader');
   root.replaceChildren();
-  try { renderScreen(root); companion.mount(ctx, current()); } catch (e) { safeMode(root, e); }
+  try { renderScreen(root); companion.mount(ctx, ['reader', 'schedule', 'train'].includes(current()) ? 'yukino' : current()); } catch (e) { safeMode(root, e); }
 }
 
 // If saved data ever breaks a screen, never show a blank app: offer export and import instead.
@@ -140,9 +146,24 @@ export async function greet(force = false) {
   if (!state.profile || (!force && greetedRecently())) return;
   sessionStorage.setItem('ascend.greeted', String(Date.now()));
   const lv = levelFromXp(totalXp(state));
-  await playGreeting({ name: state.profile.name || 'Reon', level: lv.level, levelFraction: lv.into / lv.needed, quote: quoteOfDay(todayKey()) });
+  await playGreeting({ lines: bootLines(), name: state.profile.name || 'Reon', level: lv.level, levelFraction: lv.into / lv.needed, quote: quoteOfDay(todayKey()) });
 }
 ctx.greet = greet;
+
+// The greeting's status readout: all real numbers from today.
+function bootLines() {
+  try {
+    const today = todayKey();
+    const qs = questsFor(today, state);
+    const next = dayStatus(buildDay(state, today), nowMin()).next;
+    const streak = displayStreak(state, today);
+    return [
+      `Quests: ${qs.filter((q) => q.done).length} of ${qs.length} complete`,
+      next ? `Next: ${next.title}, ${clock(toHHMM(next.start))}` : 'Schedule clear for the rest of the day',
+      streak ? `Streak: ${streak} day${streak > 1 ? 's' : ''}` : 'Streak: starts today',
+    ];
+  } catch { return []; }
+}
 
 window.addEventListener('hashchange', () => { params = params || {}; render(); });
 for (const ev of ['pointerdown', 'touchend', 'click']) document.addEventListener(ev, sound.unlock, { passive: true });
@@ -159,7 +180,14 @@ document.addEventListener('visibilitychange', () => {
 
 roll();
 render();
-greet().then(() => { checkReminders(ctx); companion.observe(ctx); maybeAlert(ctx); });
+music.handleRedirect().then((r) => {
+  if (!r) return;
+  render();
+  if (r.ok) moments.banner('Spotify connected', 'Controls are on the boxing timer and Music', { icon: '✓' });
+  else if (r.error) moments.banner('Spotify didn’t connect', r.error, { icon: '!', red: true, ms: 8000 });
+  else if (r.paste) navigator.clipboard?.writeText(r.paste).catch(() => {}).finally(() => alert('Almost there. Open ASCEND from your home screen, go to Music, and paste this address into "Finish with the pasted link":\n\n' + r.paste));
+});
+(new URLSearchParams(location.search).has('state') ? Promise.resolve() : greet()).then(() => { checkReminders(ctx); companion.observe(ctx); maybeAlert(ctx); });
 setInterval(() => checkReminders(ctx), 30 * 1000);
 setInterval(() => { if (document.visibilityState === 'visible') maybeAlert(ctx); }, 5 * 60 * 1000);
 
